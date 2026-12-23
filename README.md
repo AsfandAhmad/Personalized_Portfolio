@@ -107,6 +107,7 @@ EMAIL_HOST=smtp.gmail.com
 EMAIL_PORT=587
 EMAIL_USER=your-email@gmail.com
 EMAIL_PASS=your-app-password
+# APP_PASSWORD is also accepted in place of EMAIL_PASS
 EMAIL_TO=your-email@gmail.com
 
 # Site

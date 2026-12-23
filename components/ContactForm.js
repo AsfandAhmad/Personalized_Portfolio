@@ -13,6 +13,8 @@ export default function ContactForm({ email }) {
   const [form, setForm] = useState(EMPTY);
   const [status, setStatus] = useState('idle'); // idle | sending | success | error
 
+  const [problem, setProblem] = useState('');
+
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
     if (status !== 'sending') setStatus('idle');
@@ -21,13 +23,17 @@ export default function ContactForm({ email }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setStatus('sending');
+    setProblem('');
     try {
       const res = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       });
-      if (!res.ok) throw new Error('Failed to send');
+      if (!res.ok) {
+        setProblem((await res.json().catch(() => ({}))).error || '');
+        throw new Error('Failed to send');
+      }
       setStatus('success');
       setForm(EMPTY);
     } catch (err) {
@@ -41,17 +47,17 @@ export default function ContactForm({ email }) {
       {FIELDS.map((f) => (
         <div key={f.name}>
           <label htmlFor={f.name} className="text-[1.02rem]">{f.label}</label>
-          <input {...f} id={f.name} value={form[f.name]} onChange={handleChange} required className="line-field" />
+          <input {...f} maxLength={f.name === 'name' ? 100 : 200} id={f.name} value={form[f.name]} onChange={handleChange} required className="line-field" />
         </div>
       ))}
       <div>
         <label htmlFor="message" className="text-[1.02rem]">Message</label>
-        <textarea id="message" name="message" value={form.message} onChange={handleChange} required rows={4} className="line-field resize-y" />
+        <textarea id="message" maxLength={5000} name="message" value={form.message} onChange={handleChange} required rows={4} className="line-field resize-y" />
       </div>
       <Button type="submit" disabled={status === 'sending'} className="ml-1.5"><FaPaperPlane aria-hidden="true" size={14} /> {status === 'sending' ? 'Sending...' : 'Send message'}</Button>
       <div role="status" aria-live="polite" className="min-h-[1.6em] font-semibold">
         {status === 'success' && <p className="text-green-800">Message sent. Thank you, I&apos;ll get back to you soon.</p>}
-        {status === 'error' && <p className="text-crimson">Your message was not sent. Please try again{email && <>, or email <a className="underline" href={`mailto:${email}`}>{email}</a></>}.</p>}
+        {status === 'error' && <p className="text-crimson">Your message was not sent. {problem || 'Please try again'}{email && <>, or email <a className="underline" href={`mailto:${email}`}>{email}</a></>}.</p>}
       </div>
     </form>
   );

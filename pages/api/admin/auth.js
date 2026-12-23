@@ -1,5 +1,10 @@
+import crypto from 'crypto';
 import { serialize } from 'cookie';
 import { COOKIE_NAME, MAX_AGE, createToken, isAdmin } from '@/lib/adminSession';
+import { deliver, sendLoginEmail } from '@/lib/mailer';
+import { allow, clearLimit, clientIp, tooMany } from '@/lib/rateLimit';
+
+export const config = { api: { bodyParser: { sizeLimit: '4kb' } } };
 
 /**
  * Admin Authentication API
@@ -8,26 +13,40 @@ import { COOKIE_NAME, MAX_AGE, createToken, isAdmin } from '@/lib/adminSession';
  * GET /api/admin/auth - Check session
  */
 
-// Hardcoded admin credentials (only one admin)
-const ADMIN_UID = process.env.ADMIN_UID || 'AsfandAhmed';
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'Asfand-10';
+// The login lives only in environment variables, never in the code.
+const { ADMIN_UID, ADMIN_PASSWORD } = process.env;
 
-export default function handler(req, res) {
+const digest = (v) => crypto.createHash('sha256').update(String(v)).digest();
+const matches = (given, expected) => crypto.timingSafeEqual(digest(given), digest(expected));
+
+export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
 
   switch (req.method) {
     // ─── LOGIN ─────────────────────────────────────────────
     case 'POST': {
+      if (!ADMIN_UID || !ADMIN_PASSWORD) {
+        console.error('ADMIN_UID and ADMIN_PASSWORD are not set');
+        return res.status(503).json({ error: 'Admin login is not set up on the server' });
+      }
+      const ip = clientIp(req);
+      if (!allow(`login:${ip}`, 8, 15 * 60 * 1000)) {
+        return tooMany(res, 900, 'Too many attempts. Please wait 15 minutes and try again.');
+      }
+
       const { uid, password } = req.body || {};
 
       if (!uid || !password) {
         return res.status(400).json({ error: 'Username and password are required' });
       }
 
-      if (uid !== ADMIN_UID || password !== ADMIN_PASSWORD) {
+      const valid = [matches(uid, ADMIN_UID), matches(password, ADMIN_PASSWORD)].every(Boolean);
+      if (!valid) {
         return res.status(401).json({ error: 'Invalid credentials' });
       }
 
+      clearLimit(`login:${ip}`);
+      await deliver(sendLoginEmail(ip), true);
       const token = createToken();
 
       // Set HTTP-only cookie

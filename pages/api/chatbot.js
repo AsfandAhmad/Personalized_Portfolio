@@ -1,8 +1,13 @@
 import { supabaseAdmin as supabase, isSupabaseConfigured, fetchSettings } from '@/lib/supabaseClient';
 import { chatbotKnowledge as defaultKnowledge } from '@/lib/fallbackData';
 import { mergeSettings } from '@/lib/settings';
+import { deliver, sendChatbotEmail, sendInquiryEmail } from '@/lib/mailer';
+import { allow, clientIp, tooMany } from '@/lib/rateLimit';
 
-let sendChatbotEmail;
+export const config = { api: { bodyParser: { sizeLimit: '32kb' } } };
+
+const INQUIRY_FIELDS = ['name', 'email', 'whatsapp', 'requirements', 'budget', 'timeline', 'meetingPreference'];
+const clean = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
 /** Answers written in Admin > Site settings replace the built-in ones. */
 async function loadKnowledge() {
@@ -77,91 +82,59 @@ function generateBotResponse(message, chatbotKnowledge) {
   return fallbacks[Math.floor(Math.random() * fallbacks.length)];
 }
 
+/** Saves one chat row; resolves to whether it worked. */
+async function saveLog(row) {
+  if (!isSupabaseConfigured()) return false;
+  try {
+    const { error } = await supabase.from('chatbot_logs').insert([row]);
+    if (error) console.error('Chatbot log error:', error);
+    return !error;
+  } catch (e) {
+    console.error('Chatbot log error:', e);
+    return false;
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
+  const ip = clientIp(req);
+  if (!allow(`chat:${ip}`, 20, 60 * 1000)) {
+    return tooMany(res, 60, 'You are sending messages very quickly. Please wait a minute and try again.');
+  }
 
-  const { message, sessionId, type, projectData } = req.body;
+  const { type, projectData } = req.body || {};
+  const message = clean(req.body?.message, 1000);
+  const sessionId = clean(req.body?.sessionId, 64) || 'anonymous';
 
   if (!message) {
     return res.status(400).json({ error: 'Message is required' });
   }
+  // Overall cap, for floods that come from many addresses at once.
+  if (!allow('chat:all', 200, 10 * 60 * 1000)) {
+    return tooMany(res, 600, 'The assistant is very busy right now. Please try again in a few minutes.');
+  }
 
   try {
     // Handle project inquiry submissions
-    if (type === 'project_inquiry' && projectData) {
-      let delivered = false;
-
-      // Store in Supabase
-      if (isSupabaseConfigured()) {
-        const { error: dbError } = await supabase.from('chatbot_logs').insert({
-          session_id: sessionId || 'anonymous',
-          user_message: `PROJECT INQUIRY: ${projectData.name} (${projectData.email})`,
-          bot_response: JSON.stringify(projectData),
-        });
-        if (dbError) console.error('Project inquiry log error:', dbError);
-        else delivered = true;
+    if (type === 'project_inquiry' && projectData && typeof projectData === 'object') {
+      if (!allow(`inquiry:${ip}`, 5, 10 * 60 * 1000)) {
+        return tooMany(res, 600, 'Too many inquiries. Please try again in a few minutes.');
       }
-
-      // Send notification email
-      if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
-        try {
-          if (!sendChatbotEmail) {
-            const mailer = await import('@/lib/mailer');
-            sendChatbotEmail = mailer.sendChatbotEmail;
-          }
-          await sendChatbotEmail({
-            sessionId: sessionId || 'anonymous',
-            userMessage: `🚀 NEW PROJECT INQUIRY from ${projectData.name}\nEmail: ${projectData.email}\nWhatsApp: ${projectData.whatsapp}\nRequirements: ${projectData.requirements}\nBudget: ${projectData.budget}\nTimeline: ${projectData.timeline}\nMeeting: ${projectData.meetingPreference}`,
-            botResponse: 'Project inquiry auto-collected by AI Assistant',
-          });
-          delivered = true;
-        } catch (emailErr) {
-          console.error('Project inquiry email error:', emailErr);
-        }
-      }
-
-      if (!delivered) {
+      const inquiry = Object.fromEntries(INQUIRY_FIELDS.map((k) => [k, clean(projectData[k], 1000)]));
+      const saved = await saveLog({ session_id: sessionId, user_message: `PROJECT INQUIRY: ${inquiry.name} (${inquiry.email})`, bot_response: JSON.stringify(inquiry) });
+      if (!(await deliver(sendInquiryEmail(inquiry), saved))) {
         return res.status(503).json({ error: 'Inquiry could not be saved or emailed' });
       }
-
       return res.status(200).json({ reply: 'Project inquiry submitted!', success: true });
     }
 
     // Regular chatbot response
     const botResponse = generateBotResponse(message, await loadKnowledge());
-
-    // Store in Supabase
-    if (isSupabaseConfigured()) {
-      const { error: dbError } = await supabase.from('chatbot_logs').insert([
-        {
-          session_id: sessionId || 'anonymous',
-          user_message: message,
-          bot_response: botResponse,
-        },
-      ]);
-      if (dbError) console.error('Chatbot log error:', dbError);
-    }
-
-    // Auto-email owner for non-trivial queries
-    const trivialPatterns = /^(hi|hello|hey|bye|thanks|thank|ok|yes|no|sure)\b/i;
-    if (!trivialPatterns.test(message.trim()) && process.env.EMAIL_USER && process.env.EMAIL_PASS) {
-      try {
-        if (!sendChatbotEmail) {
-          const mailer = await import('@/lib/mailer');
-          sendChatbotEmail = mailer.sendChatbotEmail;
-        }
-        await sendChatbotEmail({
-          sessionId: sessionId || 'anonymous',
-          userMessage: message,
-          botResponse,
-        });
-      } catch (emailErr) {
-        console.error('Chatbot email error:', emailErr);
-      }
-    }
-
+    await saveLog({ session_id: sessionId, user_message: message, bot_response: botResponse });
+    // The visitor has their answer either way, so never wait for this email.
+    await deliver(sendChatbotEmail({ sessionId, userMessage: message, botResponse }), true);
     return res.status(200).json({ reply: botResponse });
   } catch (error) {
     console.error('Chatbot API error:', error);

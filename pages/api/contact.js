@@ -1,59 +1,52 @@
 import { supabaseAdmin as supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
+import { deliver, sendContactEmail } from '@/lib/mailer';
+import { allow, clientIp, tooMany } from '@/lib/rateLimit';
 
-// Only import nodemailer in API route (server-side only)
-let sendContactEmail;
+export const config = { api: { bodyParser: { sizeLimit: '32kb' } } };
+
+const LIMITS = { name: 100, email: 200, subject: 200, message: 5000 };
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
-
-  const { name, email, subject, message } = req.body;
-
-  // Validate input
-  if (!name || !email || !subject || !message) {
-    return res.status(400).json({ error: 'All fields are required' });
+  if (!allow(`contact:${clientIp(req)}`, 5, 10 * 60 * 1000)) {
+    return tooMany(res, 600, 'Too many messages. Please try again in a few minutes.');
   }
 
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  const form = {};
+  for (const [key, max] of Object.entries(LIMITS)) {
+    const value = req.body?.[key];
+    if (typeof value !== 'string' || !value.trim()) {
+      return res.status(400).json({ error: 'All fields are required' });
+    }
+    if (value.length > max) {
+      return res.status(400).json({ error: `Please keep the ${key} under ${max} characters` });
+    }
+    form[key] = value.trim();
+  }
+  if (!/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(form.email)) {
     return res.status(400).json({ error: 'Invalid email address' });
   }
 
-  let delivered = false;
-
-  try {
-    // 1. Store in Supabase
-    if (isSupabaseConfigured()) {
-      const { error: dbError } = await supabase.from('messages').insert([
-        { name, email, subject, message, read: false },
-      ]);
-      if (dbError) console.error('Supabase insert error:', dbError);
-      else delivered = true;
-    }
-
-    // 2. Send email notification
-    if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
-      if (!sendContactEmail) {
-        const mailer = await import('@/lib/mailer');
-        sendContactEmail = mailer.sendContactEmail;
-      }
-      try {
-        await sendContactEmail({ name, email, subject, message });
-        delivered = true;
-      } catch (emailError) {
-        // A saved message is still delivered: it shows in the admin panel.
-        if (!delivered) throw emailError;
-        console.error('Contact email error:', emailError);
-      }
-    }
-
-    if (!delivered) {
-      return res.status(503).json({ error: 'Message could not be saved or emailed' });
-    }
-
-    return res.status(200).json({ success: true, message: 'Message sent successfully' });
-  } catch (error) {
-    console.error('Contact API error:', error);
-    return res.status(500).json({ error: 'Failed to send message' });
+  // Overall cap, for floods that come from many addresses at once.
+  if (!allow('contact:all', 20, 10 * 60 * 1000)) {
+    return tooMany(res, 600, 'The contact form is very busy right now. Please try again in a few minutes.');
   }
+
+  let saved = false;
+  if (isSupabaseConfigured()) {
+    try {
+      const { error } = await supabase.from('messages').insert([{ ...form, read: false }]);
+      if (error) console.error('Contact save error:', error);
+      saved = !error;
+    } catch (e) {
+      console.error('Contact save error:', e);
+    }
+  }
+
+  if (!(await deliver(sendContactEmail(form), saved))) {
+    return res.status(503).json({ error: 'Message could not be saved or emailed' });
+  }
+  return res.status(200).json({ success: true, message: 'Message sent successfully' });
 }

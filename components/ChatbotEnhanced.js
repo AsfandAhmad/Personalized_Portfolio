@@ -304,7 +304,7 @@ export default function ChatbotEnhanced() {
               </div>
 
               <div className="mt-4 flex items-center gap-2 rounded-full border border-ink/50 bg-white/50 pl-5 pr-1.5 focus-within:border-crimson">
-                <input ref={inputRef} type="text" value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={handleKeyPress}
+                <input ref={inputRef} type="text" maxLength={1000} value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={handleKeyPress}
                   aria-label="Type your question" placeholder="Type your question" className="min-h-[54px] min-w-0 flex-1 bg-transparent text-[1.05rem] text-ink placeholder:text-ink/75 focus:outline-none" />
                 <button type="button" onClick={() => handleSend()} disabled={!input.trim()} aria-label="Send" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-crimson text-white transition-opacity disabled:opacity-40"><FaPaperPlane aria-hidden="true" size={16} /></button>
               </div>
