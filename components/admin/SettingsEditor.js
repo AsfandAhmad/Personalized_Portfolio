@@ -45,7 +45,7 @@ function Rows({ items, fields, empty, addLabel, onChange }) {
 
 const lines = (text) => text.split('\n').map((s) => s.trimStart());
 const clean = (list) => list.map((s) => s.trim()).filter(Boolean);
-const HEADINGS = { about: 'About', skills: 'Skills', projects: 'Projects', resume: 'Resume', certifications: 'Certifications', contact: 'Contact', chat: 'Chat panel' };
+const HEADINGS = { logo: 'Navbar name', tagline: 'Navbar subtitle', about: 'About', skills: 'Skills', projects: 'Projects', resume: 'Resume', certifications: 'Certifications', contact: 'Contact', chat: 'Chat panel' };
 const CONTACT = { email: 'Email', whatsapp: 'WhatsApp number', linkedin: 'LinkedIn URL', github: 'GitHub URL', kaggle: 'Kaggle URL', location: 'Location' };
 const CHAT = { welcome: 'Welcome message', skills: 'Skills', projects: 'Projects', experience: 'Experience', education: 'Education', contact: 'Contact', availability: 'Availability' };
 const COLORS = { background: 'Background', text: 'Text', primary: 'Orange (main)', accent: 'Crimson (accent)', spark: 'Yellow (spark)' };
@@ -135,7 +135,7 @@ export default function SettingsEditor({ showToast }) {
       <Section title="Motion" hint="Phones and visitors who prefer reduced motion always get still artwork.">
         {Object.entries(MOTION).map(([k, label]) => <label key={k} className="flex min-h-[44px] items-center gap-3 font-semibold"><input type="checkbox" checked={form.motion[k]} onChange={(e) => group('motion')(k, e.target.checked)} className="h-5 w-5 accent-[rgb(var(--c-crimson))]" />{label}</label>)}
       </Section>
-      <Section title="Page headings"><div className="grid gap-4 md:grid-cols-2">{Object.entries(HEADINGS).map(([k, l]) => <Field key={k} label={l} value={form.headings[k]} onChange={(v) => group('headings')(k, v)} />)}</div></Section>
+      <Section title="Navbar and page headings"><div className="grid gap-4 md:grid-cols-2">{Object.entries(HEADINGS).map(([k, l]) => <Field key={k} label={l} value={form.headings[k]} onChange={(v) => group('headings')(k, v)} />)}</div></Section>
       <Section title="Contact details"><div className="grid gap-4 md:grid-cols-2">{Object.entries(CONTACT).map(([k, l]) => <Field key={k} label={l} value={form.contact[k]} onChange={(v) => group('contact')(k, v)} />)}</div></Section>
       <Section title="Chatbot answers" hint="Leave a box blank to use the built-in answer.">{Object.entries(CHAT).map(([k, l]) => <Field key={k} label={l} area value={form.chat[k]} onChange={(v) => group('chat')(k, v)} />)}</Section>
     </div>

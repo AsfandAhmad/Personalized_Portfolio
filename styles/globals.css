@@ -88,7 +88,7 @@
   .art-panel { background: linear-gradient(135deg, #fdc58b 0%, #fb923c 45%, #ef4444 100%); }
 
   /* ── Page frame ── */
-  .page { @apply relative mx-auto w-full; max-width: 1440px; padding: 88px 20px 40px; }
+  .page { @apply relative mx-auto w-full; max-width: 1440px; padding: 96px 20px 40px; }
   /* Floating 3D solids: kept clear of the nav and headings, and faint enough to read text over */
   .shapes { position: absolute; z-index: -1; top: 200px; left: 192px; right: 0; height: min(100vh, calc(100% - 200px)); opacity: 0.5; }
   .site-footer { padding-bottom: calc(var(--tabbar) + env(safe-area-inset-bottom) + 28px); }
@@ -111,7 +111,7 @@
 
 @media (max-width: 1023px) { :root { --tabbar: 68px; } }
 @media (min-width: 768px) { .page { padding-left: 36px; padding-right: 36px; } }
-@media (min-width: 1024px) { .page { padding: 64px 54px 32px 192px; } .site-footer { padding-bottom: 22px; } }
+@media (min-width: 1024px) { .page { padding: 104px 54px 32px 192px; } .site-footer { padding-bottom: 22px; } }
 
 @keyframes drift { to { transform: translate(6vmax, 5vmax) scale(1.12); } }
 @keyframes marquee { to { transform: translateX(-50%); } }

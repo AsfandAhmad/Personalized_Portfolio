@@ -18,11 +18,13 @@ export const links = [
 
 const isActive = (path, href) => path === href || (href === '/projects' && path.startsWith('/project/'));
 
-export function TopBar({ name }) {
+export function TopBar({ logo, tagline }) {
   return (
     <header className="pointer-events-none absolute inset-x-0 top-0 z-40 mx-auto flex max-w-[1440px] items-center justify-between px-5 pt-[calc(env(safe-area-inset-top)+16px)] md:px-9 lg:px-[54px] lg:pt-[22px]">
-      <Link href="/" className="h-display pointer-events-auto flex min-h-[44px] items-center text-[2rem]" aria-label={`${name}, home`}>
-        {name.split(' ')[0]}<span className="text-crimson">.</span>
+      <Link href="/" className="pointer-events-auto flex min-h-[44px] flex-col justify-center">
+        <span className="h-display text-[1.8rem] leading-none md:text-[2rem]">{logo}<span aria-hidden="true" className="text-crimson">.</span></span>
+        <span className="mt-1 text-[0.8rem] font-semibold leading-tight text-ink">{tagline}</span>
+        <span className="sr-only">, home</span>
       </Link>
       <Button href="/contact" size="sm" className="pointer-events-auto">Hire me</Button>
     </header>

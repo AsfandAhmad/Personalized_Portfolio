@@ -29,7 +29,7 @@ export default function Layout({ about, settings, title, children }) {
       <a href="#content" className="fixed left-4 top-3 z-[70] -translate-y-24 rounded bg-crimson px-4 py-3 font-semibold text-white focus:translate-y-0">Skip to content</a>
       <div className="aurora" aria-hidden="true"><i /><i /><i /></div>
       <div className="relative overflow-x-clip">
-        <TopBar name={name} />
+        <TopBar logo={settings.headings.logo} tagline={settings.headings.tagline} />
         <SideNav />
         <main id="content" tabIndex={-1} className="outline-none">{children}</main>
         <footer className="site-footer relative mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-4 px-5 text-[0.95rem] text-ink md:px-9 lg:pl-[192px]">
