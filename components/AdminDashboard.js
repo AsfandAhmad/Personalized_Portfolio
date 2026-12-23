@@ -179,6 +179,29 @@ function TagsInput({ value, onChange }) {
 }
 
 // ─── Overview Dashboard ──────────────────────────────────────────────────────
+function EmailCheck() {
+  const [state, setState] = useState({ status: 'idle', text: '' });
+  const send = async () => {
+    setState({ status: 'sending', text: '' });
+    try {
+      const res = await api('test-email', 'POST');
+      setState({ status: 'ok', text: `Sent to ${res.to}. If you do not see it, check Spam.` });
+    } catch (err) {
+      setState({ status: 'error', text: err.message });
+    }
+  };
+  return (
+    <div className="glass mt-6 rounded-xl p-5">
+      <h3 className="font-bold text-ink">Email alerts</h3>
+      <p className="mb-3 mt-1 text-ink/80">Check that this site can email you about new messages.</p>
+      <button type="button" onClick={send} disabled={state.status === 'sending'} className="min-h-[44px] rounded-lg bg-crimson px-4 font-semibold text-white disabled:opacity-60">
+        {state.status === 'sending' ? 'Sending...' : 'Send test email'}
+      </button>
+      <p role="status" className={`mt-3 font-semibold ${state.status === 'error' ? 'text-crimson' : 'text-green-800'}`}>{state.text}</p>
+    </div>
+  );
+}
+
 function OverviewPanel({ counts }) {
   const stats = [
     { label: 'Skills', count: counts.skills, icon: FaSlidersH, color: 'text-ink' },
@@ -199,6 +222,7 @@ function OverviewPanel({ counts }) {
           </div>
         ))}
       </div>
+      <EmailCheck />
       <div className="mt-8 glass rounded-xl p-6">
         <h3 className="text-ink font-semibold mb-3">Quick Tips</h3>
         <ul className="text-ink/90 text-sm space-y-2">

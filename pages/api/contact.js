@@ -56,7 +56,7 @@ export default async function handler(req, res) {
     }
   }
 
-  if (!(await deliver(sendContactEmail(form), saved))) {
+  if (!(await deliver(sendContactEmail(form), saved, 7000))) {
     return res.status(503).json({ error: 'Message could not be saved or emailed' });
   }
   return res.status(200).json({ success: true, message: 'Message sent successfully' });

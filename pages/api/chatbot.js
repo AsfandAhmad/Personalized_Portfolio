@@ -55,7 +55,7 @@ export default async function handler(req, res) {
       if (isBusy(res)) return undefined;
       const inquiry = Object.fromEntries(INQUIRY_FIELDS.map((k) => [k, clean(projectData[k], 1000)]));
       const saved = await saveLog({ session_id: sessionId, user_message: `PROJECT INQUIRY: ${inquiry.name} (${inquiry.email})`, bot_response: JSON.stringify(inquiry) });
-      if (!(await deliver(sendInquiryEmail(inquiry), saved))) {
+      if (!(await deliver(sendInquiryEmail(inquiry), saved, 7000))) {
         return res.status(503).json({ error: 'Inquiry could not be saved or emailed' });
       }
       return res.status(200).json({ reply: 'Project inquiry submitted!', success: true });
