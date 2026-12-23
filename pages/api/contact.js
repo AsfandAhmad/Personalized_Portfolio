@@ -1,6 +1,6 @@
 import { supabaseAdmin as supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
 import { deliver, sendContactEmail } from '@/lib/mailer';
-import { allow, clientIp, tooMany } from '@/lib/rateLimit';
+import { allow, allowShared, clientIp, DAY, sameOrigin, tooMany } from '@/lib/rateLimit';
 
 export const config = { api: { bodyParser: { sizeLimit: '32kb' } } };
 
@@ -10,8 +10,15 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
-  if (!allow(`contact:${clientIp(req)}`, 5, 10 * 60 * 1000)) {
+  if (!sameOrigin(req, res)) return undefined;
+  const ip = clientIp(req);
+  if (!allow(`contact10:${ip}`, 5, 10 * 60 * 1000)) {
     return tooMany(res, 600, 'Too many messages. Please try again in a few minutes.');
+  }
+
+  // Hidden field that people never see, so only a bot fills it in.
+  if (req.body?.fax_number) {
+    return res.status(400).json({ error: 'Please leave the hidden field empty' });
   }
 
   const form = {};
@@ -29,6 +36,10 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Invalid email address' });
   }
 
+  // Contact messages and chat inquiries share one daily allowance.
+  if (!(await allowShared('submit', ip, 10, DAY))) {
+    return tooMany(res, DAY, 'You have reached the limit of 10 messages a day. Please try again tomorrow.');
+  }
   // Overall cap, for floods that come from many addresses at once.
   if (!allow('contact:all', 50, 10 * 60 * 1000)) {
     return tooMany(res, 600, 'The contact form is very busy right now. Please try again in a few minutes.');

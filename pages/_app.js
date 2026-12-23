@@ -3,6 +3,7 @@ import Head from 'next/head';
 import { MotionConfig } from 'framer-motion';
 import { Barlow, Barlow_Condensed } from 'next/font/google';
 import { useEffect } from 'react';
+import InspectGuard from '@/components/layout/InspectGuard';
 import Layout from '@/components/layout/Layout';
 
 const body = Barlow({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-body', display: 'swap' });
@@ -19,6 +20,7 @@ export default function App({ Component, pageProps }) {
   const page = <Component {...pageProps} />;
   return (
     <MotionConfig reducedMotion="user">
+      <InspectGuard />
       <Head>
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />

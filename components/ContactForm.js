@@ -54,6 +54,9 @@ export default function ContactForm({ email }) {
         <label htmlFor="message" className="text-[1.02rem]">Message</label>
         <textarea id="message" maxLength={5000} name="message" value={form.message} onChange={handleChange} required rows={4} className="line-field resize-y" />
       </div>
+      <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+        <label>Leave this empty <input type="text" name="fax_number" tabIndex={-1} autoComplete="off" value={form.fax_number || ''} onChange={handleChange} /></label>
+      </div>
       <Button type="submit" disabled={status === 'sending'} className="ml-1.5"><FaPaperPlane aria-hidden="true" size={14} /> {status === 'sending' ? 'Sending...' : 'Send message'}</Button>
       <div role="status" aria-live="polite" className="min-h-[1.6em] font-semibold">
         {status === 'success' && <p className="text-green-800">Message sent. Thank you, I&apos;ll get back to you soon.</p>}

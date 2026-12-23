@@ -136,6 +136,13 @@ export default function ChatbotEnhanced() {
           projectData: data,
         }),
       });
+      if (response.status === 429) {
+        const { error } = await response.json();
+        setConversationMode('general');
+        setCollectionStep(0);
+        addBotMessage(`${error} You can also email ${contact.email}.`);
+        return;
+      }
       if (!response.ok) throw new Error('Inquiry was not saved');
 
       const meetingText = data.meetingPreference.toLowerCase().includes('yes')

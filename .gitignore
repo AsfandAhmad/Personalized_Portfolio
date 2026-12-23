@@ -23,3 +23,10 @@ yarn-error.log*
 .DS_Store
 *.tsbuildinfo
 next-env.d.ts
+
+# Secrets and local files
+.env*
+!.env.local.example
+.vercel/
+*.pem
+Asfand_Portfolio_UI_v6.pdf

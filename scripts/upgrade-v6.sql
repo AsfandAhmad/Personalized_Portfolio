@@ -51,7 +51,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE
   recent INTEGER;
 BEGIN
-  EXECUTE format('SELECT count(*) FROM (SELECT 1 FROM public.%I WHERE created_at > now() - interval ''10 minutes'' LIMIT %s) r', TG_TABLE_NAME, TG_ARGV[0]::int) INTO recent;
+  EXECUTE format('SELECT count(*) FROM (SELECT 1 FROM public.%I WHERE created_at > now() - make_interval(mins => %s) LIMIT %s) r', TG_TABLE_NAME, COALESCE(TG_ARGV[1], '10')::int, TG_ARGV[0]::int) INTO recent;
   IF recent >= TG_ARGV[0]::int THEN
     RAISE EXCEPTION 'Too many new rows, please try again later';
   END IF;
@@ -63,6 +63,11 @@ DROP TRIGGER IF EXISTS limit_messages ON public.messages;
 CREATE TRIGGER limit_messages BEFORE INSERT ON public.messages FOR EACH ROW EXECUTE FUNCTION public.limit_inserts(60);
 DROP TRIGGER IF EXISTS limit_chatbot_logs ON public.chatbot_logs;
 CREATE TRIGGER limit_chatbot_logs BEFORE INSERT ON public.chatbot_logs FOR EACH ROW EXECUTE FUNCTION public.limit_inserts(400);
+-- And at most 300 messages and 3000 chat rows in any 24 hours.
+DROP TRIGGER IF EXISTS limit_messages_day ON public.messages;
+CREATE TRIGGER limit_messages_day BEFORE INSERT ON public.messages FOR EACH ROW EXECUTE FUNCTION public.limit_inserts(300, 1440);
+DROP TRIGGER IF EXISTS limit_chatbot_logs_day ON public.chatbot_logs;
+CREATE TRIGGER limit_chatbot_logs_day BEFORE INSERT ON public.chatbot_logs FOR EACH ROW EXECUTE FUNCTION public.limit_inserts(3000, 1440);
 
 COMMIT;
 

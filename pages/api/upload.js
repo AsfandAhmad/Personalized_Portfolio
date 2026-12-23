@@ -1,6 +1,7 @@
 import formidable from 'formidable';
 import path from 'path';
 import fs from 'fs';
+import { sameOrigin } from '@/lib/rateLimit';
 import { requireAdmin } from '@/lib/adminSession';
 import { supabaseAdmin } from '@/lib/supabaseClient';
 
@@ -25,6 +26,7 @@ export default async function handler(req, res) {
   }
 
   if (!requireAdmin(req, res)) return undefined;
+  if (!sameOrigin(req, res)) return undefined;
 
   // Get upload type from query: /api/upload?type=resume|photos|projects
   const { type } = req.query;

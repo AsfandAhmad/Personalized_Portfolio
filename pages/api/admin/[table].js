@@ -1,4 +1,5 @@
 import { forgetSiteData } from '@/lib/pageData';
+import { sameOrigin } from '@/lib/rateLimit';
 import { requireAdmin } from '@/lib/adminSession';
 import { supabaseAdmin as supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
 
@@ -23,6 +24,7 @@ const ALLOWED_TABLES = [
 
 export default async function handler(req, res) {
   if (!requireAdmin(req, res)) return undefined;
+  if (req.method !== 'GET' && !sameOrigin(req, res)) return undefined;
 
   const { table } = req.query;
 

@@ -27,6 +27,9 @@ const securityHeaders = [
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  productionBrowserSourceMaps: false,
+  // Keep errors and warnings, which are needed to diagnose problems.
+  compiler: { removeConsole: process.env.NODE_ENV === 'production' && { exclude: ['error', 'warn'] } },
   images: {
     remotePatterns: [
       {

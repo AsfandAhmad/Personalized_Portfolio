@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { serialize } from 'cookie';
 import { COOKIE_NAME, MAX_AGE, createToken, isAdmin } from '@/lib/adminSession';
 import { deliver, sendLoginEmail } from '@/lib/mailer';
-import { allow, clearLimit, clientIp, tooMany } from '@/lib/rateLimit';
+import { allow, allowShared, clearLimit, clientIp, DAY, sameOrigin, tooMany } from '@/lib/rateLimit';
 
 export const config = { api: { bodyParser: { sizeLimit: '4kb' } } };
 
@@ -27,17 +27,20 @@ export default async function handler(req, res) {
     case 'POST': {
       if (!ADMIN_UID || !ADMIN_PASSWORD) {
         console.error('ADMIN_UID and ADMIN_PASSWORD are not set');
-        return res.status(503).json({ error: 'Admin login is not set up on the server' });
+        return res.status(503).json({ error: 'Sign-in is unavailable right now' });
+      }
+      if (!sameOrigin(req, res)) return undefined;
+      const { uid, password } = req.body || {};
+      if (!uid || !password) {
+        return res.status(400).json({ error: 'Username and password are required' });
       }
       const ip = clientIp(req);
       if (!allow(`login:${ip}`, 8, 15 * 60 * 1000)) {
         return tooMany(res, 900, 'Too many attempts. Please wait 15 minutes and try again.');
       }
 
-      const { uid, password } = req.body || {};
-
-      if (!uid || !password) {
-        return res.status(400).json({ error: 'Username and password are required' });
+      if (!(await allowShared('login-day', ip, 30, DAY))) {
+        return tooMany(res, DAY, 'Too many sign-in attempts today. Please try again tomorrow.');
       }
 
       const valid = [matches(uid, ADMIN_UID), matches(password, ADMIN_PASSWORD)].every(Boolean);
