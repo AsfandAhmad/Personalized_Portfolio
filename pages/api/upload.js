@@ -47,7 +47,7 @@ export default async function handler(req, res) {
   const form = formidable({
     uploadDir: tempDir,
     keepExtensions: true,
-    maxFileSize: 20 * 1024 * 1024, // 20 MB
+    maxFileSize: 4 * 1024 * 1024, // Vercel refuses larger requests
     filename: (_name, ext, _part, _form) => {
       return `${Date.now()}-${Math.random().toString(36).slice(2)}${ext}`;
     },

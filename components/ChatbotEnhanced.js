@@ -17,7 +17,7 @@ export default function ChatbotEnhanced() {
     {
       id: '1',
       role: 'bot',
-      text: chat.welcome || `Hi! I'm ${firstName}'s assistant. Ask me about projects, skills or availability, or start a project discussion.`,
+      text: chat.welcome || `Hi! I'm the assistant of ${about.name || 'Asfand Ahmed'}, a ${about.title || 'Full-Stack Developer'}. Ask me about skills, projects or experience. If you're a client or recruiter, I can pass your details straight to ${firstName}.`,
     },
   ]);
   const [input, setInput] = useState('');
@@ -83,7 +83,7 @@ export default function ChatbotEnhanced() {
 
   const handleProjectInquiryFlow = async (userInput) => {
     const steps = [
-      { key: 'name', question: "Great! Let's get started. What's your name?", validator: (val) => val.length > 1 },
+      { key: 'name', question: "What's your name?", validator: (val) => val.length > 1 },
       { key: 'email', question: "Nice to meet you! What's your email address?", validator: validateEmail },
       { key: 'whatsapp', question: "Perfect! What's your WhatsApp number? (Include country code)", validator: validateWhatsApp },
       { key: 'requirements', question: "Tell me about your project. What are you looking to build?", validator: (val) => val.length > 10 },
@@ -173,23 +173,6 @@ export default function ChatbotEnhanced() {
   };
 
   const handleGeneralQuery = async (userInput) => {
-    // Check if user wants to start a project
-    // Questions such as "what projects has he built?" go to the chat API instead.
-    const wantsProject = /^\s*projects?[.!]?\s*$|\b(hire|hiring|quote|pric(e|ing)|start (a|my|our) project|(need|want|looking for) (a|an|someone)|(build|develop|create|make) (me|us|my|our)|work with (you|him|asfand))\b/i;
-
-    if (wantsProject.test(userInput) && conversationMode === 'general') {
-      setConversationMode('project_inquiry');
-      addBotMessage(
-        "Excellent! I'd love to help you start a project with Asfand. 🚀\n\n" +
-        "I'll collect some information to ensure we understand your needs perfectly."
-      );
-      setTimeout(() => {
-        handleProjectInquiryFlow(userInput);
-      }, 1500);
-      return;
-    }
-
-    // Otherwise, use the regular chatbot API
     setIsTyping(true);
     try {
       const res = await fetch('/api/chatbot', {
@@ -203,6 +186,10 @@ export default function ChatbotEnhanced() {
         ...prev,
         { id: uuidv4(), role: 'bot', text: data.reply || "I'm not sure how to respond to that. Can I help you with something else?" },
       ]);
+      if (data.startInquiry) {
+        setConversationMode('project_inquiry');
+        await handleProjectInquiryFlow(userInput);
+      }
     } catch (error) {
       console.error('Chatbot error:', error);
       addBotMessage("Sorry, I'm having trouble connecting. Please try again.");

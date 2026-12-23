@@ -1,3 +1,4 @@
+import { forgetSiteData } from '@/lib/pageData';
 import { requireAdmin } from '@/lib/adminSession';
 import { supabaseAdmin as supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
 
@@ -33,6 +34,9 @@ export default async function handler(req, res) {
     return res.status(503).json({ error: 'Supabase is not configured' });
   }
 
+  // Show admin edits straight away, once the change below is saved.
+  if (req.method !== 'GET') res.on('finish', forgetSiteData);
+
   try {
     switch (req.method) {
       // ─── LIST / GET ALL ──────────────────────────────────────
@@ -42,7 +46,7 @@ export default async function handler(req, res) {
           : 'order';
         const ascending = !['messages', 'chatbot_logs'].includes(table);
 
-        let query = supabase.from(table).select('*');
+        let query = supabase.from(table).select('*', { count: 'exact' });
 
         // about and site_settings are single-row
         if (['about', 'site_settings'].includes(table)) {
@@ -53,9 +57,11 @@ export default async function handler(req, res) {
           return res.status(200).json({ data: data ? [data] : [] });
         }
 
-        const { data, error } = await query.order(orderCol, { ascending });
+        // The newest entries only, so a flood cannot make these tabs too big to load.
+        const isLog = ['messages', 'chatbot_logs'].includes(table);
+        const { data, error, count } = await (isLog ? query.limit(100) : query).order(orderCol, { ascending });
         if (error) return res.status(500).json({ error: error.message });
-        return res.status(200).json({ data: data || [] });
+        return res.status(200).json({ data: data || [], count: count ?? data?.length ?? 0 });
       }
 
       // ─── CREATE ──────────────────────────────────────────────

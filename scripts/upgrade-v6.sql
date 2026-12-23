@@ -2,6 +2,7 @@
 -- not change or delete any of your content.
 --   1. Adds the site_settings table used by Admin > Site settings.
 --   2. Stops the public key from reading messages and chat logs or changing data.
+--   3. Limits how fast messages and chat logs can be added.
 --
 -- BEFORE RUNNING: the deployed site must have SUPABASE_SERVICE_ROLE_KEY set in
 -- Vercel, otherwise admin saves, the contact form and chat logs will stop working.
@@ -39,6 +40,29 @@ END $$;
 -- Drafts stay private; only published posts are readable.
 CREATE POLICY "Public read published posts" ON public.blog_posts FOR SELECT USING (published);
 GRANT SELECT ON public.blog_posts TO anon, authenticated;
+
+-- Flood protection. However many servers or addresses an attack uses, the
+-- database accepts at most 60 contact messages and 400 chat rows per 10 minutes.
+CREATE INDEX IF NOT EXISTS messages_created_at_idx ON public.messages (created_at);
+CREATE INDEX IF NOT EXISTS chatbot_logs_created_at_idx ON public.chatbot_logs (created_at);
+
+CREATE OR REPLACE FUNCTION public.limit_inserts() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE
+  recent INTEGER;
+BEGIN
+  EXECUTE format('SELECT count(*) FROM (SELECT 1 FROM public.%I WHERE created_at > now() - interval ''10 minutes'' LIMIT %s) r', TG_TABLE_NAME, TG_ARGV[0]::int) INTO recent;
+  IF recent >= TG_ARGV[0]::int THEN
+    RAISE EXCEPTION 'Too many new rows, please try again later';
+  END IF;
+  NEW.created_at := now(); -- a sender cannot backdate rows to dodge the limit
+  RETURN NEW;
+END $$;
+
+DROP TRIGGER IF EXISTS limit_messages ON public.messages;
+CREATE TRIGGER limit_messages BEFORE INSERT ON public.messages FOR EACH ROW EXECUTE FUNCTION public.limit_inserts(60);
+DROP TRIGGER IF EXISTS limit_chatbot_logs ON public.chatbot_logs;
+CREATE TRIGGER limit_chatbot_logs BEFORE INSERT ON public.chatbot_logs FOR EACH ROW EXECUTE FUNCTION public.limit_inserts(400);
 
 COMMIT;
 

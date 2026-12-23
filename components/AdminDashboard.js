@@ -72,6 +72,11 @@ function FileUploadField({ label, value, onChange, uploadType, accept, previewTy
     const file = e.target.files?.[0];
     if (!file) return;
     setError('');
+    if (file.size > 4 * 1024 * 1024) {
+      setError('Please choose a file under 4 MB.');
+      e.target.value = '';
+      return;
+    }
     setUploading(true);
     try {
       const formData = new FormData();
@@ -1003,20 +1008,31 @@ function ListManager({ tableName, label, icon: Icon, columns, emptyRow, showToas
 }
 
 // ─── Messages / Chat Logs Viewer ─────────────────────────────────────────────
+// Inquiries are stored as JSON; show every answer on its own line.
+function inquiryText(json) {
+  try {
+    return Object.entries(JSON.parse(json)).map(([k, v]) => `${k === 'meetingPreference' ? 'meeting' : k}: ${v}`).join('\n');
+  } catch {
+    return json;
+  }
+}
+
 function MessagesViewer({ tableName, label, icon: Icon, showToast, onCountChange }) {
   const [rows, setRows] = useState([]);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
 
   const fetchRows = useCallback(async () => {
     try {
       const res = await api(tableName);
       setRows(res.data || []);
-      onCountChange?.(res.data?.length || 0);
+      setTotal(res.count ?? 0);
+      onCountChange?.(res.count ?? 0);
     } catch (err) {
-      console.error(err);
+      showToast(`Could not load: ${err.message}`, 'error');
     }
     setLoading(false);
-  }, [tableName, onCountChange]);
+  }, [tableName, onCountChange, showToast]);
 
   useEffect(() => { fetchRows(); }, [fetchRows]);
 
@@ -1036,8 +1052,9 @@ function MessagesViewer({ tableName, label, icon: Icon, showToast, onCountChange
   return (
     <div>
       <h2 className="text-xl font-bold text-ink mb-6 flex items-center gap-2">
-        <Icon className="text-crimson" size={18} /> {label} ({rows.length})
+        <Icon className="text-crimson" size={18} /> {label} ({total})
       </h2>
+      {total > rows.length && <p className="mb-4 text-ink/80">Showing the newest {rows.length}.</p>}
 
       <div className="space-y-3">
         {rows.map((msg) => (
@@ -1065,10 +1082,10 @@ function MessagesViewer({ tableName, label, icon: Icon, showToast, onCountChange
             {msg.subject && (
               <p className="text-ink/90 text-[0.9rem] mb-1 font-medium">{msg.subject}</p>
             )}
-            <p className="text-ink/80 text-sm">{msg.message || msg.user_message}</p>
+            <p className="break-words text-ink/80 text-sm">{msg.message || msg.user_message}</p>
             {msg.bot_response && (
-              <p className="text-green-900 text-[0.9rem] mt-2 pl-3 border-l-2 border-green-400/30">
-                Bot: {msg.bot_response.substring(0, 200)}{msg.bot_response.length > 200 ? '...' : ''}
+              <p className="whitespace-pre-line break-words text-green-900 text-[0.9rem] mt-2 pl-3 border-l-2 border-green-400/30">
+                {msg.user_message?.startsWith('PROJECT INQUIRY:') ? inquiryText(msg.bot_response) : `Bot: ${msg.bot_response}`}
               </p>
             )}
           </div>
@@ -1111,7 +1128,7 @@ export default function AdminDashboard({ onLogout }) {
     tables.forEach(async (t) => {
       try {
         const res = await api(t);
-        setCounts((prev) => ({ ...prev, [t]: res.data?.length || 0 }));
+        setCounts((prev) => ({ ...prev, [t]: res.count ?? res.data?.length ?? 0 }));
       } catch {}
     });
   }, []);

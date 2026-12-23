@@ -30,7 +30,7 @@ export default async function handler(req, res) {
   }
 
   // Overall cap, for floods that come from many addresses at once.
-  if (!allow('contact:all', 20, 10 * 60 * 1000)) {
+  if (!allow('contact:all', 50, 10 * 60 * 1000)) {
     return tooMany(res, 600, 'The contact form is very busy right now. Please try again in a few minutes.');
   }
 

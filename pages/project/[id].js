@@ -6,7 +6,7 @@ import { FaArrowRight, FaExternalLinkAlt, FaGithub } from 'react-icons/fa';
 import { CodeWindowArt, NetworkArt } from '@/components/art/Art';
 import Scene3D from '@/components/three/Scene3D';
 import { Button, GlassCard, Reveal, useRichMotion } from '@/components/ui';
-import { getSiteData } from '@/lib/pageData';
+import { cachePage, getSiteData } from '@/lib/pageData';
 import { realImage, realLink } from '@/lib/format';
 
 export default function ProjectDetail({ project, next }) {
@@ -64,10 +64,11 @@ export default function ProjectDetail({ project, next }) {
 
 ProjectDetail.title = (p) => p.project.title;
 
-export async function getServerSideProps({ params }) {
+export async function getServerSideProps({ params, res }) {
   const { projects, ...site } = await getSiteData('projects');
   const i = projects.findIndex((p) => String(p.id) === params.id);
   if (i < 0) return { notFound: true };
   const next = projects.length > 1 ? projects[(i + 1) % projects.length] : null;
+  cachePage(res);
   return { props: { ...site, project: projects[i], next: next && { id: next.id, title: next.title } } };
 }
