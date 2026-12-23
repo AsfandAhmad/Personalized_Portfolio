@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { resolveTheme, themeCss } from '@/lib/settings';
 import ChatbotEnhanced from '@/components/ChatbotEnhanced';
 import { SiteProvider } from './SiteContext';
+import InstallApp from './InstallApp';
 import { links, MobileTabs, SideNav, TopBar } from './Nav';
 import { Loader, PageWipe, ScrollProgress } from './Progress';
 
@@ -36,6 +37,7 @@ export default function Layout({ about, settings, title, children }) {
           {links.slice(1).map((l) => (
             <Link key={l.href} href={l.href} className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center hover:text-crimson hover:underline">{l.name}</Link>
           ))}
+          <InstallApp />
           <Link href="/admin" aria-label="Admin" className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-ink/50">·</Link>
         </footer>
       </div>

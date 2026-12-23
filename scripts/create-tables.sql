@@ -107,32 +107,37 @@ CREATE TABLE IF NOT EXISTS chatbot_logs (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- ═══════════════════════════════════════════════════════════════
--- Row Level Security (RLS) Policies
--- Using anon-friendly policies since admin auth is handled
--- at the Next.js API layer (not Supabase Auth)
--- ═══════════════════════════════════════════════════════════════
+-- ─── Site Settings (one JSON row, edited in Admin > Site settings) ──
+CREATE TABLE IF NOT EXISTS site_settings (
+  id TEXT PRIMARY KEY DEFAULT 'main' CHECK (id = 'main'),
+  data JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
 
--- Enable RLS on all tables
-ALTER TABLE about ENABLE ROW LEVEL SECURITY;
-ALTER TABLE skills ENABLE ROW LEVEL SECURITY;
-ALTER TABLE projects ENABLE ROW LEVEL SECURITY;
-ALTER TABLE experience ENABLE ROW LEVEL SECURITY;
-ALTER TABLE certifications ENABLE ROW LEVEL SECURITY;
-ALTER TABLE blog_posts ENABLE ROW LEVEL SECURITY;
-ALTER TABLE messages ENABLE ROW LEVEL SECURITY;
-ALTER TABLE chatbot_logs ENABLE ROW LEVEL SECURITY;
 
--- ─── Allow full access on all tables via anon key ────────────
--- (Admin write operations are protected by session auth in Next.js API routes)
-CREATE POLICY "Allow all on about" ON about FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow all on skills" ON skills FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow all on projects" ON projects FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow all on experience" ON experience FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow all on certifications" ON certifications FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow all on blog_posts" ON blog_posts FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow all on messages" ON messages FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Allow all on chatbot_logs" ON chatbot_logs FOR ALL USING (true) WITH CHECK (true);
+-- Access rules. Visitors may read public content only. Messages, chat logs and
+-- every write go through the website's server, which uses the service-role key.
+DO $$
+DECLARE
+  t TEXT;
+  p RECORD;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['about','skills','projects','experience','certifications','blog_posts','site_settings','messages','chatbot_logs'] LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+    FOR p IN SELECT policyname FROM pg_policies WHERE schemaname = 'public' AND tablename = t LOOP
+      EXECUTE format('DROP POLICY %I ON public.%I', p.policyname, t);
+    END LOOP;
+    EXECUTE format('GRANT ALL ON public.%I TO service_role', t);
+    IF t NOT IN ('messages', 'chatbot_logs', 'blog_posts') THEN
+      EXECUTE format('CREATE POLICY %I ON public.%I FOR SELECT USING (true)', 'Public read ' || t, t);
+      EXECUTE format('GRANT SELECT ON public.%I TO anon, authenticated', t);
+    END IF;
+  END LOOP;
+END $$;
+
+-- Drafts stay private; only published posts are readable.
+CREATE POLICY "Public read published posts" ON public.blog_posts FOR SELECT USING (published);
+GRANT SELECT ON public.blog_posts TO anon, authenticated;
 
 -- ═══════════════════════════════════════════════════════════════
 -- Auto-update updated_at timestamp

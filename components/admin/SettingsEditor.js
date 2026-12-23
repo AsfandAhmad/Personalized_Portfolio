@@ -70,7 +70,7 @@ export default function SettingsEditor({ showToast }) {
     return (
       <Section title="Site settings are not available yet">
         <p>{problem}</p>
-        <p>If your other admin tabs work, run <code className="font-semibold">scripts/add-site-settings.sql</code> once in the Supabase SQL Editor, then reload. If they fail too, the database connection itself needs fixing.</p>
+        <p>If your other admin tabs work, run <code className="font-semibold">scripts/upgrade-v6.sql</code> once in the Supabase SQL Editor, then reload. If they fail too, the database connection itself needs fixing.</p>
       </Section>
     );
   }

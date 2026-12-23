@@ -1,15 +1,18 @@
 {
-  "short_name": "Portfolio",
-  "name": "Developer Portfolio",
-  "icons": [
-    {
-      "src": "/favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
-    }
-  ],
-  "start_url": ".",
+  "id": "/",
+  "name": "Asfand Ahmed Portfolio",
+  "short_name": "Asfand",
+  "description": "Projects, skills and contact details of Asfand Ahmed",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "theme_color": "#FF073A",
-  "background_color": "#000000"
+  "theme_color": "#b91c1c",
+  "background_color": "#fff8f2",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
 }

@@ -1,6 +1,7 @@
 import formidable from 'formidable';
 import path from 'path';
 import fs from 'fs';
+import { requireAdmin } from '@/lib/adminSession';
 import { supabaseAdmin } from '@/lib/supabaseClient';
 
 // Disable Next.js default body parser so formidable can handle multipart data
@@ -22,6 +23,8 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
+
+  if (!requireAdmin(req, res)) return undefined;
 
   // Get upload type from query: /api/upload?type=resume|photos|projects
   const { type } = req.query;

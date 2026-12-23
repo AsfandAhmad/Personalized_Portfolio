@@ -66,7 +66,7 @@ Portfolio/
 │   ├── assets/               → Images, resume PDF
 │   ├── manifest.json
 │   └── robots.txt
-├── supabase-schema.sql       → Database schema (run in Supabase SQL Editor)
+├── scripts/create-tables.sql → Database schema (run in Supabase SQL Editor)
 └── .env.local.example        → Environment variables template
 ```
 
@@ -95,6 +95,12 @@ Edit `.env.local` with your values:
 # Supabase (get from https://supabase.com → Project Settings → API)
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+# Server only. Needed for admin, uploads, contact form and chat logs
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+
+# Admin login
+ADMIN_UID=your-username
+ADMIN_PASSWORD=your-password
 
 # Email (Gmail App Password: https://myaccount.google.com/apppasswords)
 EMAIL_HOST=smtp.gmail.com
@@ -112,9 +118,8 @@ NEXT_PUBLIC_WHATSAPP_NUMBER=+1234567890
 ### 3. Supabase Setup
 
 1. Create a project at [supabase.com](https://supabase.com)
-2. Go to **SQL Editor** and run the contents of `supabase-schema.sql`
-3. Go to **Authentication** → **Users** → Create an admin user (email + password)
-4. Copy your project URL and anon key to `.env.local`
+2. Go to **SQL Editor** and run the contents of `scripts/create-tables.sql` (existing projects: run `scripts/upgrade-v6.sql` instead)
+3. Copy your project URL, anon key and service-role key to `.env.local`
 
 ### 4. Run Development Server
 

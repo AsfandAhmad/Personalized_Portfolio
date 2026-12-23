@@ -19,6 +19,10 @@ const nextConfig = {
     ],
     unoptimized: true,
   },
+  async headers() {
+    // Browsers must always check for a new service worker.
+    return [{ source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' }] }];
+  },
   webpack: (config) => {
     config.externals = [...(config.externals || []), { canvas: 'canvas' }];
     return config;

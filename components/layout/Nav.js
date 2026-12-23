@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { FaHome, FaUser, FaFolderOpen, FaEnvelope, FaEllipsisH, FaCogs, FaRoad, FaCertificate, FaTimes } from 'react-icons/fa';
 import { Button } from '@/components/ui';
+import InstallApp from './InstallApp';
 
 export const links = [
   { href: '/', name: 'Home', icon: FaHome, tab: true },
@@ -85,6 +86,7 @@ export function MobileTabs() {
                   <Icon aria-hidden="true" size={18} /> {name}
                 </Link>
               ))}
+              <InstallApp className="px-3 pt-2" />
             </motion.div>
           </>
         )}
