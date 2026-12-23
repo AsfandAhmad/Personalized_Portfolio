@@ -1,13 +1,24 @@
-import { supabaseAdmin as supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
-import { chatbotKnowledge } from '@/lib/fallbackData';
+import { supabaseAdmin as supabase, isSupabaseConfigured, fetchSettings } from '@/lib/supabaseClient';
+import { chatbotKnowledge as defaultKnowledge } from '@/lib/fallbackData';
+import { mergeSettings } from '@/lib/settings';
 
 let sendChatbotEmail;
+
+/** Answers written in Admin > Site settings replace the built-in ones. */
+async function loadKnowledge() {
+  const { chat, education } = mergeSettings(await fetchSettings());
+  const saved = Object.fromEntries(Object.entries(chat).filter(([, text]) => text.trim()));
+  const studies = education
+    .map((e) => `${[e.title, e.institution].filter(Boolean).join(', ')}${e.status ? ` (${e.status})` : ''}. ${e.description || ''}`.trim())
+    .join('\n');
+  return { ...defaultKnowledge, ...(studies && { education: studies }), ...saved };
+}
 
 /**
  * Simple rule-based chatbot that matches keywords and responds accordingly.
  * Can be extended with OpenAI / other AI services.
  */
-function generateBotResponse(message) {
+function generateBotResponse(message, chatbotKnowledge) {
   const msg = message.toLowerCase().trim();
 
   // Greetings
@@ -80,13 +91,17 @@ export default async function handler(req, res) {
   try {
     // Handle project inquiry submissions
     if (type === 'project_inquiry' && projectData) {
+      let delivered = false;
+
       // Store in Supabase
       if (isSupabaseConfigured()) {
-        await supabase.from('chatbot_logs').insert({
+        const { error: dbError } = await supabase.from('chatbot_logs').insert({
           session_id: sessionId || 'anonymous',
           user_message: `PROJECT INQUIRY: ${projectData.name} (${projectData.email})`,
           bot_response: JSON.stringify(projectData),
         });
+        if (dbError) console.error('Project inquiry log error:', dbError);
+        else delivered = true;
       }
 
       // Send notification email
@@ -101,16 +116,21 @@ export default async function handler(req, res) {
             userMessage: `🚀 NEW PROJECT INQUIRY from ${projectData.name}\nEmail: ${projectData.email}\nWhatsApp: ${projectData.whatsapp}\nRequirements: ${projectData.requirements}\nBudget: ${projectData.budget}\nTimeline: ${projectData.timeline}\nMeeting: ${projectData.meetingPreference}`,
             botResponse: 'Project inquiry auto-collected by AI Assistant',
           });
+          delivered = true;
         } catch (emailErr) {
           console.error('Project inquiry email error:', emailErr);
         }
+      }
+
+      if (!delivered) {
+        return res.status(503).json({ error: 'Inquiry could not be saved or emailed' });
       }
 
       return res.status(200).json({ reply: 'Project inquiry submitted!', success: true });
     }
 
     // Regular chatbot response
-    const botResponse = generateBotResponse(message);
+    const botResponse = generateBotResponse(message, await loadKnowledge());
 
     // Store in Supabase
     if (isSupabaseConfigured()) {

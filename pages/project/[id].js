@@ -1,230 +1,73 @@
 import Image from 'next/image';
-import { useRouter } from 'next/router';
-import { motion } from 'framer-motion';
-import { FaGithub, FaExternalLinkAlt, FaArrowLeft, FaCalendar, FaLightbulb } from 'react-icons/fa';
-import Navbar from '@/components/Navbar';
-import Footer from '@/components/Footer';
-import NeonButton from '@/components/NeonButton';
-import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
-import { fallbackProjects } from '@/lib/fallbackData';
+import Link from 'next/link';
+import { useRef } from 'react';
+import { motion, useScroll, useTransform } from 'framer-motion';
+import { FaArrowRight, FaExternalLinkAlt, FaGithub } from 'react-icons/fa';
+import { CodeWindowArt, NetworkArt } from '@/components/art/Art';
+import Scene3D from '@/components/three/Scene3D';
+import { Button, GlassCard, Reveal, useRichMotion } from '@/components/ui';
+import { getSiteData } from '@/lib/pageData';
+import { realImage, realLink } from '@/lib/format';
 
-export default function ProjectDetail({ project }) {
-  const router = useRouter();
-
-  if (!project) {
-    return (
-      <div className="min-h-screen bg-dark-900 flex items-center justify-center">
-        <p className="text-gray-500">Project not found</p>
-      </div>
-    );
-  }
+export default function ProjectDetail({ project, next }) {
+  const banner = useRef(null);
+  const rich = useRichMotion();
+  const { scrollYProgress } = useScroll({ target: banner, offset: ['start start', 'end start'] });
+  const y = useTransform(scrollYProgress, [0, 1], [0, rich ? 120 : 0]);
+  const opacity = useTransform(scrollYProgress, [0, 1], [1, rich ? 0.25 : 1]);
+  const image = realImage(project.image_url);
+  const live = realLink(project.live_url);
+  const code = realLink(project.github_url);
+  const outcome = [project.impact, project.learnings].filter(Boolean);
+  const cards = [
+    ['What it does', <p key="d">{project.description}</p>],
+    ['Stack', <p key="s">{(project.technologies || []).join(', ')}</p>],
+    outcome.length && ['Impact and learnings', outcome.map((t) => <p key={t} className="mb-2">{t}</p>)],
+  ].filter(Boolean);
 
   return (
     <>
-      <Navbar />
-      
-      <main className="min-h-screen bg-dark-900 pt-24">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-          {/* Back button */}
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            className="mb-8"
-          >
-            <button
-              onClick={() => router.back()}
-              className="flex items-center gap-2 text-gray-500 hover:text-neon-red transition-colors"
-            >
-              <FaArrowLeft />
-              <span className="text-sm">Back to Projects</span>
-            </button>
-          </motion.div>
-
-          {/* Project header */}
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6 }}
-          >
-            <h1 className="text-4xl md:text-5xl font-display font-black mb-4">
-              <span className="text-white">{project.title.split(' ')[0]} </span>
-              <span className="text-gradient-neon">
-                {project.title.split(' ').slice(1).join(' ')}
-              </span>
-            </h1>
-
-            {project.created_at && (
-              <div className="flex items-center gap-2 text-gray-600 text-sm mb-6">
-                <FaCalendar size={14} />
-                <time>{new Date(project.created_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</time>
-              </div>
-            )}
-
-            <p className="text-gray-400 text-lg leading-relaxed mb-8">
-              {project.description}
-            </p>
-
-            {/* Links */}
-            <div className="flex flex-wrap gap-4 mb-12">
-              {project.live_url && project.live_url !== '#' && (
-                <NeonButton
-                  variant="solid"
-                  href={project.live_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <FaExternalLinkAlt className="mr-2" size={14} />
-                  Live Demo
-                </NeonButton>
-              )}
-              {project.github_url && project.github_url !== '#' && (
-                <NeonButton
-                  variant="secondary"
-                  href={project.github_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <FaGithub className="mr-2" size={16} />
-                  View Source
-                </NeonButton>
-              )}
-            </div>
-          </motion.div>
-
-          {/* Project image */}
-          {project.image_url && (
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
-              className="mb-12 rounded-2xl overflow-hidden border border-neon-red/20 shadow-2xl"
-            >
-              <div className="relative w-full h-96">
-                <Image
-                  src={project.image_url}
-                  alt={project.title}
-                  fill
-                  className="object-cover"
-                />
-              </div>
-            </motion.div>
+      <section ref={banner} className="relative h-[460px] overflow-hidden" style={{ clipPath: 'polygon(0 0, 100% 0, 100% 75%, 0 100%)' }}>
+        <motion.div style={{ y, opacity }} className="art-panel absolute inset-0">
+          {image ? <div className="banner-photo"><Image src={image} alt="" fill priority sizes="(min-width: 1024px) 58vw, 100vw" className="object-cover" /></div> : (
+            <>
+              <span aria-hidden="true" className="absolute -top-[60%] right-[4%] aspect-square w-[40%] rounded-full bg-flame/50" />
+              <Scene3D variant="network" className="absolute inset-0"><NetworkArt className="h-full w-full" /></Scene3D>
+              <CodeWindowArt className="absolute left-[20%] top-[48%] w-[82%] lg:left-[32%] lg:w-[50%]" />
+            </>
           )}
-
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
-            {/* Main content */}
-            <div className="lg:col-span-2 space-y-12">
-              {/* Tech Stack */}
-              <motion.section
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.3 }}
-              >
-                <h2 className="text-2xl font-display font-bold mb-6 flex items-center gap-3">
-                  <span className="text-white">Tech </span>
-                  <span className="text-neon-red">Stack</span>
-                </h2>
-                <div className="flex flex-wrap gap-3">
-                  {(project.technologies || []).map((tech) => (
-                    <div
-                      key={tech}
-                      className="px-4 py-2 glass-card rounded-lg text-sm font-mono text-gray-300 border border-neon-red/20 hover:border-neon-red/50 transition-colors"
-                    >
-                      {tech}
-                    </div>
-                  ))}
-                </div>
-              </motion.section>
-
-              {/* Impact & Learnings */}
-              {project.impact && (
-                <motion.section
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.4 }}
-                  className="glass-card rounded-xl p-8"
-                >
-                  <h2 className="text-2xl font-display font-bold mb-6 flex items-center gap-3">
-                    <FaLightbulb className="text-neon-red" />
-                    <span className="text-white">Impact & </span>
-                    <span className="text-neon-red">Learnings</span>
-                  </h2>
-                  <div className="prose prose-invert max-w-none">
-                    <p className="text-gray-400 leading-relaxed">{project.impact}</p>
-                  </div>
-                </motion.section>
-              )}
-            </div>
-
-            {/* Sidebar */}
-            <div className="space-y-6">
-              <motion.div
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.5 }}
-                className="glass-card rounded-xl p-6"
-              >
-                <h3 className="text-lg font-semibold text-white mb-4">Project Info</h3>
-                <div className="space-y-4 text-sm">
-                  {project.featured && (
-                    <div>
-                      <p className="text-gray-600 mb-1">Status</p>
-                      <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neon-red/20 text-neon-red text-xs border border-neon-red/30">
-                        Featured Project
-                      </span>
-                    </div>
-                  )}
-                  <div>
-                    <p className="text-gray-600 mb-1">Technologies</p>
-                    <p className="text-gray-300">{(project.technologies || []).length} technologies</p>
-                  </div>
-                </div>
-              </motion.div>
-
-              {/* More Projects CTA */}
-              <motion.div
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.6 }}
-                className="glass-card rounded-xl p-6 text-center"
-              >
-                <p className="text-gray-400 text-sm mb-4">Interested in seeing more?</p>
-                <NeonButton
-                  variant="primary"
-                  onClick={() => router.push('/#projects')}
-                  className="w-full"
-                >
-                  View All Projects
-                </NeonButton>
-              </motion.div>
-            </div>
-          </div>
+        </motion.div>
+        <div className="absolute inset-x-0 bottom-[27%] mx-auto max-w-[1440px] px-5 md:px-9 lg:pl-[192px]">
+          <motion.h1 initial={{ x: -80, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+            className={`h-display inline-block max-w-full break-words lg:max-w-[62%] ${project.title.length > 20 ? 'text-[clamp(2.3rem,5vw,4.4rem)]' : 'text-[clamp(2.9rem,9vw,7.6rem)]'}`}
+            style={{ filter: 'drop-shadow(0 0 5px #ffedd5) drop-shadow(0 0 14px #ffedd5)' }}>{project.title}</motion.h1>
         </div>
-      </main>
-
-      <Footer />
+      </section>
+      <div className="page !pt-6">
+        <div className="grid gap-8 md:grid-cols-2">
+          {cards.map(([title, body], i) => (
+            <Reveal key={title} from="flip" delay={i * 0.12} className={`h-full ${i === 2 ? 'md:col-span-2' : ''}`}>
+              <GlassCard pose={[4, -4, 1][i]} max={i === 2 ? 4 : 10} className="p-7 "><h2 className="h-card mb-2 text-[1.9rem]">{title}</h2><div className={`prose-body text-[1.06rem] ${i === 2 ? 'gap-8 lg:columns-2' : ''}`}>{body}</div></GlassCard>
+            </Reveal>
+          ))}
+        </div>
+        <div className="mt-10 flex flex-wrap items-center gap-5 pl-1.5">
+          {live && <Button href={live}><FaExternalLinkAlt aria-hidden="true" size={14} /> Live demo</Button>}
+          {code && <Button href={code} variant="dark"><FaGithub aria-hidden="true" /> View code</Button>}
+          <Button href="/projects" variant="ghost">All projects</Button>
+          {next && <Link href={`/project/${next.id}`} className="link inline-flex min-h-[44px] items-center gap-2 text-[1.1rem] lg:ml-auto">Next: {next.title} <FaArrowRight aria-hidden="true" size={13} /></Link>}
+        </div>
+      </div>
     </>
   );
 }
 
+ProjectDetail.title = (p) => p.project.title;
+
 export async function getServerSideProps({ params }) {
-  const { id } = params;
-  let project = null;
-
-  if (isSupabaseConfigured()) {
-    const { data } = await supabase
-      .from('projects')
-      .select('*')
-      .eq('id', id)
-      .single();
-    project = data;
-  }
-
-  // Fallback to demo data
-  if (!project) {
-    project = fallbackProjects.find((p) => p.id === parseInt(id)) || null;
-  }
-
-  return {
-    props: { project },
-  };
+  const { projects, ...site } = await getSiteData('projects');
+  const i = projects.findIndex((p) => String(p.id) === params.id);
+  if (i < 0) return { notFound: true };
+  const next = projects.length > 1 ? projects[(i + 1) % projects.length] : null;
+  return { props: { ...site, project: projects[i], next: next && { id: next.id, title: next.title } } };
 }

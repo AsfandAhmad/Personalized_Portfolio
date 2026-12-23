@@ -35,8 +35,8 @@ export default function AdminPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-dark-900 flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-neon-red border-t-transparent rounded-full animate-spin" />
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-crimson border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -49,7 +49,10 @@ export default function AdminPage() {
       </Head>
 
       {authenticated ? (
-        <AdminDashboard onLogout={handleLogout} />
+        <>
+          <div className="aurora" aria-hidden="true"><i /><i /><i /></div>
+          <AdminDashboard onLogout={handleLogout} />
+        </>
       ) : (
         <AdminLogin onLogin={handleLogin} />
       )}

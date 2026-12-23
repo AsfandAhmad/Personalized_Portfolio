@@ -1,136 +1,58 @@
 import { useState } from 'react';
-import { motion } from 'framer-motion';
-import NeonButton from './NeonButton';
-import { FaPaperPlane, FaCheck, FaExclamationTriangle } from 'react-icons/fa';
+import { FaPaperPlane } from 'react-icons/fa';
+import { Button } from '@/components/ui';
 
-export default function ContactForm() {
-  const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
+const EMPTY = { name: '', email: '', subject: '', message: '' };
+const FIELDS = [
+  { name: 'name', label: 'Name', type: 'text', autoComplete: 'name' },
+  { name: 'email', label: 'Email', type: 'email', autoComplete: 'email' },
+  { name: 'subject', label: 'Subject', type: 'text', autoComplete: 'off' },
+];
+
+export default function ContactForm({ email }) {
+  const [form, setForm] = useState(EMPTY);
   const [status, setStatus] = useState('idle'); // idle | sending | success | error
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
+    if (status !== 'sending') setStatus('idle');
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setStatus('sending');
-
     try {
       const res = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       });
-
       if (!res.ok) throw new Error('Failed to send');
-
       setStatus('success');
-      setForm({ name: '', email: '', subject: '', message: '' });
-      setTimeout(() => setStatus('idle'), 5000);
+      setForm(EMPTY);
     } catch (err) {
       console.error(err);
       setStatus('error');
-      setTimeout(() => setStatus('idle'), 5000);
     }
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        <div>
-          <label htmlFor="name" className="block text-sm font-medium text-gray-400 mb-1.5">
-            Name
-          </label>
-          <input
-            type="text"
-            id="name"
-            name="name"
-            value={form.name}
-            onChange={handleChange}
-            required
-            placeholder="John Doe"
-            className="neon-input"
-          />
+    <form onSubmit={handleSubmit} className="space-y-4">
+      {FIELDS.map((f) => (
+        <div key={f.name}>
+          <label htmlFor={f.name} className="text-[1.02rem]">{f.label}</label>
+          <input {...f} id={f.name} value={form[f.name]} onChange={handleChange} required className="line-field" />
         </div>
-        <div>
-          <label htmlFor="email" className="block text-sm font-medium text-gray-400 mb-1.5">
-            Email
-          </label>
-          <input
-            type="email"
-            id="email"
-            name="email"
-            value={form.email}
-            onChange={handleChange}
-            required
-            placeholder="john@example.com"
-            className="neon-input"
-          />
-        </div>
-      </div>
-
+      ))}
       <div>
-        <label htmlFor="subject" className="block text-sm font-medium text-gray-400 mb-1.5">
-          Subject
-        </label>
-        <input
-          type="text"
-          id="subject"
-          name="subject"
-          value={form.subject}
-          onChange={handleChange}
-          required
-          placeholder="Project Collaboration"
-          className="neon-input"
-        />
+        <label htmlFor="message" className="text-[1.02rem]">Message</label>
+        <textarea id="message" name="message" value={form.message} onChange={handleChange} required rows={4} className="line-field resize-y" />
       </div>
-
-      <div>
-        <label htmlFor="message" className="block text-sm font-medium text-gray-400 mb-1.5">
-          Message
-        </label>
-        <textarea
-          id="message"
-          name="message"
-          value={form.message}
-          onChange={handleChange}
-          required
-          rows={5}
-          placeholder="Tell me about your project..."
-          className="neon-input resize-none"
-        />
+      <Button type="submit" disabled={status === 'sending'} className="ml-1.5"><FaPaperPlane aria-hidden="true" size={14} /> {status === 'sending' ? 'Sending...' : 'Send message'}</Button>
+      <div role="status" aria-live="polite" className="min-h-[1.6em] font-semibold">
+        {status === 'success' && <p className="text-green-800">Message sent. Thank you, I&apos;ll get back to you soon.</p>}
+        {status === 'error' && <p className="text-crimson">Your message was not sent. Please try again{email && <>, or email <a className="underline" href={`mailto:${email}`}>{email}</a></>}.</p>}
       </div>
-
-      <NeonButton
-        type="submit"
-        variant="solid"
-        size="lg"
-        disabled={status === 'sending'}
-        className="w-full"
-      >
-        {status === 'sending' && (
-          <svg className="animate-spin mr-2 h-4 w-4" viewBox="0 0 24 24">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-          </svg>
-        )}
-        {status === 'success' && <FaCheck className="mr-2" />}
-        {status === 'error' && <FaExclamationTriangle className="mr-2" />}
-        {status === 'idle' && <FaPaperPlane className="mr-2" />}
-        {status === 'sending' ? 'Sending...' :
-         status === 'success' ? 'Message Sent!' :
-         status === 'error' ? 'Failed - Try Again' : 'Send Message'}
-      </NeonButton>
-
-      {status === 'success' && (
-        <motion.p
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-green-400 text-sm text-center"
-        >
-          Thank you! I&apos;ll get back to you soon.
-        </motion.p>
-      )}
     </form>
   );
 }

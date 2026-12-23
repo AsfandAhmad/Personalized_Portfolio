@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
-import NeonButton from './NeonButton';
-import { parseResumeEntries, serializeResumeEntries } from '@/lib/resumes';
+import { AdminButton as NeonButton } from './admin/ui';
+import SettingsEditor from './admin/SettingsEditor';
+import { readEntries, serializeResumeEntries } from '@/lib/resumes';
 import {
   FaProjectDiagram, FaCogs, FaUser, FaBriefcase, FaCertificate,
   FaEnvelope, FaRobot, FaSignOutAlt, FaPlus,
@@ -28,6 +29,7 @@ async function api(table, method = 'GET', body = null, id = null) {
 const tabs = [
   { id: 'overview', label: 'Overview', icon: FaHome },
   { id: 'about', label: 'About / Bio', icon: FaUser },
+  { id: 'settings', label: 'Site settings', icon: FaCogs },
   { id: 'skills', label: 'Skills', icon: FaSlidersH },
   { id: 'projects', label: 'Projects', icon: FaProjectDiagram },
   { id: 'experience', label: 'Experience', icon: FaBriefcase },
@@ -49,9 +51,9 @@ function Toast({ message, type, onClose }) {
       animate={{ opacity: 1, y: 0, x: '-50%' }}
       exit={{ opacity: 0, y: -20, x: '-50%' }}
       className={`fixed top-4 left-1/2 z-50 px-6 py-3 rounded-lg text-sm font-medium shadow-lg ${
-        type === 'success' ? 'bg-green-500/20 text-green-400 border border-green-500/30' :
-        type === 'error' ? 'bg-red-500/20 text-red-400 border border-red-500/30' :
-        'bg-blue-500/20 text-blue-400 border border-blue-500/30'
+        type === 'success' ? 'bg-green-100 text-green-800 border border-green-500/30' :
+        type === 'error' ? 'bg-red-100 text-crimson border border-red-500/30' :
+        'bg-orange-100 text-ink border border-blue-500/30'
       }`}
     >
       {message}
@@ -91,23 +93,23 @@ function FileUploadField({ label, value, onChange, uploadType, accept, previewTy
 
   return (
     <div>
-      <label className="block text-sm font-medium text-gray-400 mb-1.5">{label}</label>
+      <label className="block text-sm font-medium text-ink/90 mb-1.5">{label}</label>
       {/* URL text input */}
       <input
         type="text"
         value={value || ''}
         onChange={(e) => onChange(e.target.value)}
         placeholder="Paste URL or upload file below"
-        className="neon-input text-sm mb-2"
+        className="field text-sm mb-2"
       />
       {/* Upload button */}
       <div className="flex items-center gap-3 flex-wrap">
         <label
-          className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer transition-all
+          className={`flex items-center gap-2 px-3 py-1.5 rounded-lg border text-[0.9rem] cursor-pointer transition-all
             ${
               uploading
-                ? 'border-gray-600 text-gray-500 cursor-not-allowed'
-                : 'border-neon-red/50 text-neon-red hover:bg-neon-red/10'
+                ? 'border-gray-600 text-ink/80 cursor-not-allowed'
+                : 'border-crimson/50 text-crimson hover:bg-crimson/10'
             }`}
         >
           {uploading ? (
@@ -129,7 +131,7 @@ function FileUploadField({ label, value, onChange, uploadType, accept, previewTy
         </label>
         {/* Preview */}
         {value && previewType === 'image' && (
-          <div className="w-14 h-10 rounded overflow-hidden border border-dark-600">
+          <div className="w-14 h-10 rounded overflow-hidden border border-ink/20">
             <img
               src={value}
               alt="preview"
@@ -143,50 +145,64 @@ function FileUploadField({ label, value, onChange, uploadType, accept, previewTy
             href={value}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-xs text-neon-red/70 hover:text-neon-red underline flex items-center gap-1"
+            className="text-[0.9rem] text-crimson hover:text-crimson underline flex items-center gap-1"
           >
             <FaFilePdf size={12} /> View PDF
           </a>
         )}
       </div>
-      {error && <p className="text-red-400 text-xs mt-1">{error}</p>}
+      {error && <p className="text-crimson text-[0.9rem] mt-1">{error}</p>}
     </div>
+  );
+}
+
+// Keeps the text exactly as typed, so commas and spaces survive while editing
+function TagsInput({ value, onChange }) {
+  const [text, setText] = useState(Array.isArray(value) ? value.join(', ') : (value || ''));
+  return (
+    <input
+      type="text"
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value);
+        onChange(e.target.value.split(',').map((s) => s.trim()).filter(Boolean));
+      }}
+      placeholder="Comma separated: React, Node.js, Python"
+      className="field text-sm"
+    />
   );
 }
 
 // ─── Overview Dashboard ──────────────────────────────────────────────────────
 function OverviewPanel({ counts }) {
   const stats = [
-    { label: 'Skills', count: counts.skills, icon: FaSlidersH, color: 'text-blue-400' },
-    { label: 'Projects', count: counts.projects, icon: FaProjectDiagram, color: 'text-green-400' },
-    { label: 'Experience', count: counts.experience, icon: FaBriefcase, color: 'text-purple-400' },
-    { label: 'Certifications', count: counts.certifications, icon: FaCertificate, color: 'text-yellow-400' },
-    { label: 'Messages', count: counts.messages, icon: FaEnvelope, color: 'text-neon-red' },
-    { label: 'Chat Logs', count: counts.chatbot_logs, icon: FaRobot, color: 'text-cyan-400' },
+    { label: 'Skills', count: counts.skills, icon: FaSlidersH, color: 'text-ink' },
+    { label: 'Projects', count: counts.projects, icon: FaProjectDiagram, color: 'text-green-800' },
+    { label: 'Experience', count: counts.experience, icon: FaBriefcase, color: 'text-crimson' },
+    { label: 'Certifications', count: counts.certifications, icon: FaCertificate, color: 'text-crimson' },
+    { label: 'Messages', count: counts.messages, icon: FaEnvelope, color: 'text-crimson' },
+    { label: 'Chat Logs', count: counts.chatbot_logs, icon: FaRobot, color: 'text-crimson' },
   ];
 
   return (
     <div>
-      <h2 className="text-xl font-bold text-white mb-6 flex items-center gap-2">
-        <FaHome className="text-neon-red" size={18} /> Dashboard Overview
-      </h2>
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
         {stats.map((s) => (
-          <div key={s.label} className="glass-card rounded-xl p-5 text-center">
-            <s.icon className={`mx-auto mb-2 ${s.color}`} size={24} />
-            <p className="text-2xl font-bold text-white">{s.count ?? '...'}</p>
-            <p className="text-gray-500 text-sm">{s.label}</p>
+          <div key={s.label} className="glass p-6">
+            <p className="h-card text-[2.8rem]">{s.count ?? '–'}</p>
+            <p className="text-[1.05rem]">{s.label}</p>
           </div>
         ))}
       </div>
-      <div className="mt-8 glass-card rounded-xl p-6">
-        <h3 className="text-white font-semibold mb-3">Quick Tips</h3>
-        <ul className="text-gray-400 text-sm space-y-2">
-          <li>&bull; <strong className="text-gray-300">Skills:</strong> Use sliders to adjust skill percentages (0-100%)</li>
-          <li>&bull; <strong className="text-gray-300">Projects:</strong> Add, edit, delete projects. Mark featured ones to highlight them</li>
-          <li>&bull; <strong className="text-gray-300">Experience:</strong> Manage your work history with dates and descriptions</li>
-          <li>&bull; <strong className="text-gray-300">Certifications:</strong> Add certificates with links and badge emojis</li>
-          <li>&bull; <strong className="text-gray-300">Messages:</strong> View and manage contact form submissions</li>
+      <div className="mt-8 glass rounded-xl p-6">
+        <h3 className="text-ink font-semibold mb-3">Quick Tips</h3>
+        <ul className="text-ink/90 text-sm space-y-2">
+          <li>&bull; <strong className="text-ink">Site settings:</strong> Home stats, education and year, headings, contact links, theme colors, chatbot answers</li>
+          <li>&bull; <strong className="text-ink">Skills:</strong> Use sliders to adjust skill percentages (0-100%)</li>
+          <li>&bull; <strong className="text-ink">Projects:</strong> Add, edit, delete projects. Mark featured ones to highlight them</li>
+          <li>&bull; <strong className="text-ink">Experience:</strong> Manage your work history with dates and descriptions</li>
+          <li>&bull; <strong className="text-ink">Certifications:</strong> Add certificates with links and badge emojis</li>
+          <li>&bull; <strong className="text-ink">Messages:</strong> View and manage contact form submissions</li>
           <li>&bull; All changes are saved to Supabase and reflect on the live site immediately</li>
         </ul>
       </div>
@@ -210,7 +226,7 @@ function AboutEditor({ showToast }) {
         const row = res.data?.[0] || null;
         setData(row);
         setForm(row || { name: '', title: '', tagline: '', bio: '', photo_url: '', resume_url: '' });
-        setResumeEntries(parseResumeEntries(row?.resume_url || ''));
+        setResumeEntries(readEntries(row?.resume_url || ''));
       } catch (err) {
         console.error(err);
       }
@@ -267,7 +283,7 @@ function AboutEditor({ showToast }) {
     showToast('Resume entry added', 'success');
   };
 
-  if (loading) return <p className="text-gray-500 text-sm">Loading...</p>;
+  if (loading) return <p className="text-ink/80 text-sm">Loading...</p>;
 
   const textFields = [
     { key: 'name', label: 'Full Name', type: 'text' },
@@ -278,26 +294,26 @@ function AboutEditor({ showToast }) {
 
   return (
     <div>
-      <h2 className="text-xl font-bold text-white mb-6 flex items-center gap-2">
-        <FaUser className="text-neon-red" size={18} /> About / Bio
+      <h2 className="text-xl font-bold text-ink mb-6 flex items-center gap-2">
+        <FaUser className="text-crimson" size={18} /> About / Bio
       </h2>
-      <div className="glass-card rounded-xl p-6 space-y-5">
+      <div className="glass rounded-xl p-6 space-y-5">
         {textFields.map((f) => (
           <div key={f.key}>
-            <label className="block text-sm font-medium text-gray-400 mb-1.5">{f.label}</label>
+            <label className="block text-sm font-medium text-ink/90 mb-1.5">{f.label}</label>
             {f.type === 'textarea' ? (
               <textarea
                 value={form[f.key] || ''}
                 onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
                 rows={5}
-                className="neon-input text-sm"
+                className="field text-sm"
               />
             ) : (
               <input
                 type="text"
                 value={form[f.key] || ''}
                 onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
-                className="neon-input text-sm"
+                className="field text-sm"
               />
             )}
           </div>
@@ -315,27 +331,27 @@ function AboutEditor({ showToast }) {
 
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <label className="block text-sm font-medium text-gray-400">Resume Library</label>
-            <span className="text-xs text-gray-500">{resumeEntries.length} item(s)</span>
+            <label className="block text-sm font-medium text-ink/90">Resume Library</label>
+            <span className="text-[0.9rem] text-ink/80">{resumeEntries.length} item(s)</span>
           </div>
 
           {resumeEntries.map((entry, index) => (
-            <div key={`${entry.url || index}`} className="rounded-lg border border-dark-600/70 bg-dark-900/40 p-4 space-y-3">
+            <div key={`${entry.url || index}`} className="rounded-lg border border-ink/20 bg-white/50 p-4 space-y-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex-1">
-                  <label className="block text-xs text-gray-500 mb-1">Title</label>
+                  <label className="block text-[0.9rem] text-ink/80 mb-1">Title</label>
                   <input
                     type="text"
                     value={entry.title || ''}
                     onChange={(e) => updateResumeEntry(index, 'title', e.target.value)}
-                    className="neon-input text-sm"
+                    className="field text-sm"
                     placeholder="e.g. Full Stack Resume"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={() => removeResumeEntry(index)}
-                  className="rounded-lg border border-red-500/30 p-2 text-red-400 hover:bg-red-500/10"
+                  className="rounded-lg border border-red-500/30 p-2 text-crimson hover:bg-red-500/10"
                   title="Remove resume"
                 >
                   <FaTrash size={12} />
@@ -343,12 +359,12 @@ function AboutEditor({ showToast }) {
               </div>
 
               <div>
-                <label className="block text-xs text-gray-500 mb-1">Short Description</label>
+                <label className="block text-[0.9rem] text-ink/80 mb-1">Short Description</label>
                 <input
                   type="text"
                   value={entry.description || ''}
                   onChange={(e) => updateResumeEntry(index, 'description', e.target.value)}
-                  className="neon-input text-sm"
+                  className="field text-sm"
                   placeholder="Short note about this version"
                 />
               </div>
@@ -364,25 +380,25 @@ function AboutEditor({ showToast }) {
             </div>
           ))}
 
-          <div className="rounded-lg border border-dashed border-neon-red/30 p-4 space-y-3">
-            <h3 className="text-sm font-semibold text-white">Add another resume</h3>
+          <div className="rounded-lg border border-dashed border-crimson/30 p-4 space-y-3">
+            <h3 className="text-sm font-semibold text-ink">Add another resume</h3>
             <div>
-              <label className="block text-xs text-gray-500 mb-1">Title</label>
+              <label className="block text-[0.9rem] text-ink/80 mb-1">Title</label>
               <input
                 type="text"
                 value={resumeDraft.title}
                 onChange={(e) => setResumeDraft({ ...resumeDraft, title: e.target.value })}
-                className="neon-input text-sm"
+                className="field text-sm"
                 placeholder="e.g. Backend Resume"
               />
             </div>
             <div>
-              <label className="block text-xs text-gray-500 mb-1">Short Description</label>
+              <label className="block text-[0.9rem] text-ink/80 mb-1">Short Description</label>
               <input
                 type="text"
                 value={resumeDraft.description}
                 onChange={(e) => setResumeDraft({ ...resumeDraft, description: e.target.value })}
-                className="neon-input text-sm"
+                className="field text-sm"
                 placeholder="Short note about this version"
               />
             </div>
@@ -479,13 +495,13 @@ function SkillsManager({ showToast, onCountChange }) {
     }
   };
 
-  if (loading) return <p className="text-gray-500 text-sm">Loading...</p>;
+  if (loading) return <p className="text-ink/80 text-sm">Loading...</p>;
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h2 className="text-xl font-bold text-white flex items-center gap-2">
-          <FaSlidersH className="text-neon-red" size={18} /> Skills ({skills.length})
+        <h2 className="text-xl font-bold text-ink flex items-center gap-2">
+          <FaSlidersH className="text-crimson" size={18} /> Skills ({skills.length})
         </h2>
         <NeonButton size="sm" onClick={() => setShowAdd(!showAdd)}>
           <FaPlus className="mr-1" size={10} /> Add Skill
@@ -499,26 +515,26 @@ function SkillsManager({ showToast, onCountChange }) {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            className="glass-card rounded-xl p-5 mb-6 overflow-hidden"
+            className="glass rounded-xl p-5 mb-6 overflow-hidden"
           >
-            <h3 className="text-white font-semibold mb-4">New Skill</h3>
+            <h3 className="text-ink font-semibold mb-4">New Skill</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs text-gray-500 mb-1">Skill Name</label>
+                <label className="block text-[0.9rem] text-ink/80 mb-1">Skill Name</label>
                 <input
                   type="text"
                   value={newSkill.name}
                   onChange={(e) => setNewSkill({ ...newSkill, name: e.target.value })}
                   placeholder="e.g. React / Next.js"
-                  className="neon-input text-sm"
+                  className="field text-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs text-gray-500 mb-1">Category</label>
+                <label className="block text-[0.9rem] text-ink/80 mb-1">Category</label>
                 <select
                   value={newSkill.category}
                   onChange={(e) => setNewSkill({ ...newSkill, category: e.target.value })}
-                  className="neon-input text-sm bg-dark-800"
+                  className="field text-sm bg-white"
                 >
                   {categories.map((c) => (
                     <option key={c} value={c}>{c}</option>
@@ -526,8 +542,8 @@ function SkillsManager({ showToast, onCountChange }) {
                 </select>
               </div>
               <div className="md:col-span-2">
-                <label className="block text-xs text-gray-500 mb-1">
-                  Level: <span className="text-neon-red font-bold">{newSkill.level}%</span>
+                <label className="block text-[0.9rem] text-ink/80 mb-1">
+                  Level: <span className="text-crimson font-bold">{newSkill.level}%</span>
                 </label>
                 <input
                   type="range"
@@ -535,19 +551,19 @@ function SkillsManager({ showToast, onCountChange }) {
                   max="100"
                   value={newSkill.level}
                   onChange={(e) => setNewSkill({ ...newSkill, level: parseInt(e.target.value) })}
-                  className="w-full accent-[#FF073A] h-2 bg-dark-700 rounded-lg appearance-none cursor-pointer"
+                  className="w-full accent-[rgb(var(--c-crimson))] h-2 bg-ink/10 rounded-lg appearance-none cursor-pointer"
                 />
-                <div className="flex justify-between text-[10px] text-gray-600 mt-1">
+                <div className="flex justify-between text-[0.85rem] text-ink/80 mt-1">
                   <span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span>
                 </div>
               </div>
               <div>
-                <label className="block text-xs text-gray-500 mb-1">Display Order</label>
+                <label className="block text-[0.9rem] text-ink/80 mb-1">Display Order</label>
                 <input
                   type="number"
                   value={newSkill.order}
                   onChange={(e) => setNewSkill({ ...newSkill, order: parseInt(e.target.value) || 0 })}
-                  className="neon-input text-sm"
+                  className="field text-sm"
                 />
               </div>
             </div>
@@ -566,26 +582,26 @@ function SkillsManager({ showToast, onCountChange }) {
       {/* Skills List with Sliders */}
       <div className="space-y-3">
         {skills.map((skill) => (
-          <div key={skill.id} className="glass-card rounded-xl p-4">
+          <div key={skill.id} className="glass rounded-xl p-4">
             {editingId === skill.id ? (
               /* Edit Mode */
               <div className="space-y-3">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs text-gray-500 mb-1">Name</label>
+                    <label className="block text-[0.9rem] text-ink/80 mb-1">Name</label>
                     <input
                       type="text"
                       value={editForm.name || ''}
                       onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                      className="neon-input text-sm"
+                      className="field text-sm"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs text-gray-500 mb-1">Category</label>
+                    <label className="block text-[0.9rem] text-ink/80 mb-1">Category</label>
                     <select
                       value={editForm.category || 'Core'}
                       onChange={(e) => setEditForm({ ...editForm, category: e.target.value })}
-                      className="neon-input text-sm bg-dark-800"
+                      className="field text-sm bg-white"
                     >
                       {categories.map((c) => (
                         <option key={c} value={c}>{c}</option>
@@ -594,8 +610,8 @@ function SkillsManager({ showToast, onCountChange }) {
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-500 mb-1">
-                    Level: <span className="text-neon-red font-bold">{editForm.level}%</span>
+                  <label className="block text-[0.9rem] text-ink/80 mb-1">
+                    Level: <span className="text-crimson font-bold">{editForm.level}%</span>
                   </label>
                   <input
                     type="range"
@@ -603,16 +619,16 @@ function SkillsManager({ showToast, onCountChange }) {
                     max="100"
                     value={editForm.level || 50}
                     onChange={(e) => setEditForm({ ...editForm, level: parseInt(e.target.value) })}
-                    className="w-full accent-[#FF073A] h-2 bg-dark-700 rounded-lg appearance-none cursor-pointer"
+                    className="w-full accent-[rgb(var(--c-crimson))] h-2 bg-ink/10 rounded-lg appearance-none cursor-pointer"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-gray-500 mb-1">Order</label>
+                  <label className="block text-[0.9rem] text-ink/80 mb-1">Order</label>
                   <input
                     type="number"
                     value={editForm.order || 0}
                     onChange={(e) => setEditForm({ ...editForm, order: parseInt(e.target.value) || 0 })}
-                    className="neon-input text-sm w-24"
+                    className="field text-sm w-24"
                   />
                 </div>
                 <div className="flex gap-2">
@@ -629,24 +645,26 @@ function SkillsManager({ showToast, onCountChange }) {
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-3">
-                    <span className="text-white font-medium text-sm">{skill.name}</span>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-dark-700 text-gray-400">
+                    <span className="text-ink font-medium text-sm">{skill.name}</span>
+                    <span className="text-[0.9rem] px-2 py-0.5 rounded-full bg-ink/10 text-ink/90">
                       {skill.category}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-neon-red font-bold text-sm min-w-[3rem] text-right">
+                    <span className="text-crimson font-bold text-sm min-w-[3rem] text-right">
                       {skill.level}%
                     </span>
                     <button
+                      aria-label="Edit"
                       onClick={() => { setEditingId(skill.id); setEditForm({ ...skill }); }}
-                      className="text-gray-500 hover:text-neon-red transition-colors p-1"
+                      className="text-ink/80 hover:text-crimson transition-colors flex h-11 w-11 items-center justify-center"
                     >
                       <FaEdit size={12} />
                     </button>
                     <button
+                      aria-label="Delete"
                       onClick={() => handleDelete(skill.id, skill.name)}
-                      className="text-gray-500 hover:text-red-500 transition-colors p-1"
+                      className="text-ink/80 hover:text-crimson transition-colors flex h-11 w-11 items-center justify-center"
                     >
                       <FaTrash size={12} />
                     </button>
@@ -664,7 +682,7 @@ function SkillsManager({ showToast, onCountChange }) {
                   }}
                   onMouseUp={(e) => handleQuickLevelChange(skill, parseInt(e.target.value))}
                   onTouchEnd={() => handleQuickLevelChange(skill, skill.level)}
-                  className="w-full accent-[#FF073A] h-1.5 bg-dark-700 rounded-lg appearance-none cursor-pointer"
+                  className="w-full accent-[rgb(var(--c-crimson))] h-1.5 bg-ink/10 rounded-lg appearance-none cursor-pointer"
                 />
               </div>
             )}
@@ -672,7 +690,7 @@ function SkillsManager({ showToast, onCountChange }) {
         ))}
 
         {skills.length === 0 && (
-          <div className="text-center py-12 text-gray-600 text-sm">
+          <div className="text-center py-12 text-ink/80 text-sm">
             No skills yet. Click &quot;Add Skill&quot; to get started.
           </div>
         )}
@@ -745,7 +763,7 @@ function ListManager({ tableName, label, icon: Icon, columns, emptyRow, showToas
           value={form[col.key] || ''}
           onChange={(e) => setFormFn({ ...form, [col.key]: e.target.value })}
           rows={3}
-          className="neon-input text-sm"
+          className="field text-sm"
           placeholder={col.placeholder || ''}
         />
       );
@@ -756,7 +774,7 @@ function ListManager({ tableName, label, icon: Icon, columns, emptyRow, showToas
           type="number"
           value={form[col.key] ?? 0}
           onChange={(e) => setFormFn({ ...form, [col.key]: parseInt(e.target.value) || 0 })}
-          className="neon-input text-sm"
+          className="field text-sm"
         />
       );
     }
@@ -767,22 +785,14 @@ function ListManager({ tableName, label, icon: Icon, columns, emptyRow, showToas
             type="checkbox"
             checked={form[col.key] || false}
             onChange={(e) => setFormFn({ ...form, [col.key]: e.target.checked })}
-            className="accent-[#FF073A] w-4 h-4"
+            className="accent-[rgb(var(--c-crimson))] w-4 h-4"
           />
-          <span className="text-sm text-gray-400">{col.label}</span>
+          <span className="text-sm text-ink/90">{col.label}</span>
         </label>
       );
     }
     if (col.type === 'tags') {
-      return (
-        <input
-          type="text"
-          value={Array.isArray(form[col.key]) ? form[col.key].join(', ') : (form[col.key] || '')}
-          onChange={(e) => setFormFn({ ...form, [col.key]: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })}
-          placeholder="Comma separated: React, Node.js, Python"
-          className="neon-input text-sm"
-        />
-      );
+      return <TagsInput value={form[col.key]} onChange={(tags) => setFormFn({ ...form, [col.key]: tags })} />;
     }
     if (col.type === 'date') {
       return (
@@ -790,7 +800,7 @@ function ListManager({ tableName, label, icon: Icon, columns, emptyRow, showToas
           type="date"
           value={form[col.key] ? form[col.key].substring(0, 10) : ''}
           onChange={(e) => setFormFn({ ...form, [col.key]: e.target.value })}
-          className="neon-input text-sm"
+          className="field text-sm"
         />
       );
     }
@@ -799,7 +809,7 @@ function ListManager({ tableName, label, icon: Icon, columns, emptyRow, showToas
         <select
           value={form[col.key] || ''}
           onChange={(e) => setFormFn({ ...form, [col.key]: e.target.value })}
-          className="neon-input text-sm bg-dark-800"
+          className="field text-sm bg-white"
         >
           {col.options?.map((o) => (
             <option key={o} value={o}>{o}</option>
@@ -825,18 +835,18 @@ function ListManager({ tableName, label, icon: Icon, columns, emptyRow, showToas
         value={form[col.key] || ''}
         onChange={(e) => setFormFn({ ...form, [col.key]: e.target.value })}
         placeholder={col.placeholder || ''}
-        className="neon-input text-sm"
+        className="field text-sm"
       />
     );
   };
 
-  if (loading) return <p className="text-gray-500 text-sm">Loading...</p>;
+  if (loading) return <p className="text-ink/80 text-sm">Loading...</p>;
 
   return (
     <div>
       <div className="flex items-center justify-between mb-6">
-        <h2 className="text-xl font-bold text-white flex items-center gap-2">
-          <Icon className="text-neon-red" size={18} /> {label} ({rows.length})
+        <h2 className="text-xl font-bold text-ink flex items-center gap-2">
+          <Icon className="text-crimson" size={18} /> {label} ({rows.length})
         </h2>
         <NeonButton size="sm" onClick={() => setShowAdd(!showAdd)}>
           <FaPlus className="mr-1" size={10} /> Add New
@@ -850,13 +860,13 @@ function ListManager({ tableName, label, icon: Icon, columns, emptyRow, showToas
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            className="glass-card rounded-xl p-5 mb-6 overflow-hidden"
+            className="glass rounded-xl p-5 mb-6 overflow-hidden"
           >
-            <h3 className="text-white font-semibold mb-4">Add New</h3>
+            <h3 className="text-ink font-semibold mb-4">Add New</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {columns.map((col) => (
                 <div key={col.key} className={col.type === 'textarea' ? 'md:col-span-2' : ''}>
-                  <label className="block text-xs text-gray-500 mb-1">{col.label}</label>
+                  <label className="block text-[0.9rem] text-ink/80 mb-1">{col.label}</label>
                   {renderField(col, newForm, setNewForm)}
                 </div>
               ))}
@@ -876,14 +886,14 @@ function ListManager({ tableName, label, icon: Icon, columns, emptyRow, showToas
       {/* Rows List */}
       <div className="space-y-3">
         {rows.map((row) => (
-          <div key={row.id} className="glass-card rounded-xl overflow-hidden">
+          <div key={row.id} className="glass rounded-xl overflow-hidden">
             {editingId === row.id ? (
               /* Edit Mode */
               <div className="p-5 space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {columns.map((col) => (
                     <div key={col.key} className={col.type === 'textarea' ? 'md:col-span-2' : ''}>
-                      <label className="block text-xs text-gray-500 mb-1">{col.label}</label>
+                      <label className="block text-[0.9rem] text-ink/80 mb-1">{col.label}</label>
                       {renderField(col, editForm, setEditForm)}
                     </div>
                   ))}
@@ -906,39 +916,43 @@ function ListManager({ tableName, label, icon: Icon, columns, emptyRow, showToas
                     onClick={() => setExpandedId(expandedId === row.id ? null : row.id)}
                   >
                     <div className="flex items-center gap-2 flex-wrap">
-                      <p className="font-semibold text-white text-sm truncate">
+                      <p className="font-semibold text-ink text-sm truncate">
                         {row[columns[0]?.key] || 'Record'}
                       </p>
                       {row.featured && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-neon-red/20 text-neon-red">Featured</span>
+                        <span className="text-[0.85rem] px-1.5 py-0.5 rounded bg-crimson/20 text-crimson">Featured</span>
                       )}
                       {row.current && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-green-500/20 text-green-400">Current</span>
+                        <span className="text-[0.85rem] px-1.5 py-0.5 rounded bg-green-100 text-green-800">Current</span>
                       )}
                       {row.badge && (
                         <span className="text-sm">{row.badge}</span>
                       )}
                     </div>
                     {columns[1] && (
-                      <p className="text-gray-500 text-xs mt-1 truncate">{row[columns[1].key]}</p>
+                      <p className="text-ink/80 text-[0.9rem] mt-1 truncate">{row[columns[1].key]}</p>
                     )}
                   </div>
                   <div className="flex items-center gap-1 ml-4 flex-shrink-0">
                     <button
+                      aria-label="Show details"
+                      aria-expanded={expandedId === row.id}
                       onClick={() => setExpandedId(expandedId === row.id ? null : row.id)}
-                      className="text-gray-500 hover:text-white transition-colors p-1.5"
+                      className="text-ink/80 hover:text-crimson transition-colors flex h-11 w-11 items-center justify-center"
                     >
                       {expandedId === row.id ? <FaChevronUp size={10} /> : <FaChevronDown size={10} />}
                     </button>
                     <button
+                      aria-label="Edit"
                       onClick={() => { setEditingId(row.id); setEditForm({ ...row }); }}
-                      className="text-gray-500 hover:text-neon-red transition-colors p-1.5"
+                      className="text-ink/80 hover:text-crimson transition-colors flex h-11 w-11 items-center justify-center"
                     >
                       <FaEdit size={12} />
                     </button>
                     <button
+                      aria-label="Delete"
                       onClick={() => handleDelete(row.id, row[columns[0]?.key])}
-                      className="text-gray-500 hover:text-red-500 transition-colors p-1.5"
+                      className="text-ink/80 hover:text-crimson transition-colors flex h-11 w-11 items-center justify-center"
                     >
                       <FaTrash size={12} />
                     </button>
@@ -952,7 +966,7 @@ function ListManager({ tableName, label, icon: Icon, columns, emptyRow, showToas
                       initial={{ opacity: 0, height: 0 }}
                       animate={{ opacity: 1, height: 'auto' }}
                       exit={{ opacity: 0, height: 0 }}
-                      className="mt-3 pt-3 border-t border-dark-600 overflow-hidden"
+                      className="mt-3 pt-3 border-t border-ink/20 overflow-hidden"
                     >
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                         {columns.slice(2).map((col) => {
@@ -960,8 +974,8 @@ function ListManager({ tableName, label, icon: Icon, columns, emptyRow, showToas
                           if (val === null || val === undefined || val === '') return null;
                           return (
                             <div key={col.key}>
-                              <p className="text-[10px] text-gray-600 uppercase tracking-wider">{col.label}</p>
-                              <p className="text-gray-400 text-xs mt-0.5 break-words">
+                              <p className="text-[0.85rem] text-ink/80 uppercase tracking-wider">{col.label}</p>
+                              <p className="text-ink/90 text-[0.9rem] mt-0.5 break-words">
                                 {col.type === 'boolean' ? (val ? '✅ Yes' : '❌ No') :
                                  col.type === 'tags' ? (Array.isArray(val) ? val.join(', ') : String(val)) :
                                  String(val)}
@@ -979,7 +993,7 @@ function ListManager({ tableName, label, icon: Icon, columns, emptyRow, showToas
         ))}
 
         {rows.length === 0 && (
-          <div className="text-center py-12 text-gray-600 text-sm">
+          <div className="text-center py-12 text-ink/80 text-sm">
             No {label.toLowerCase()} yet. Click &quot;Add New&quot; to get started.
           </div>
         )}
@@ -1017,42 +1031,43 @@ function MessagesViewer({ tableName, label, icon: Icon, showToast, onCountChange
     }
   };
 
-  if (loading) return <p className="text-gray-500 text-sm">Loading...</p>;
+  if (loading) return <p className="text-ink/80 text-sm">Loading...</p>;
 
   return (
     <div>
-      <h2 className="text-xl font-bold text-white mb-6 flex items-center gap-2">
-        <Icon className="text-neon-red" size={18} /> {label} ({rows.length})
+      <h2 className="text-xl font-bold text-ink mb-6 flex items-center gap-2">
+        <Icon className="text-crimson" size={18} /> {label} ({rows.length})
       </h2>
 
       <div className="space-y-3">
         {rows.map((msg) => (
-          <div key={msg.id} className="glass-card rounded-lg p-4">
+          <div key={msg.id} className="glass rounded-lg p-4">
             <div className="flex justify-between items-start mb-2">
               <div>
-                <p className="font-semibold text-white text-sm">
+                <p className="font-semibold text-ink text-sm">
                   {msg.name || msg.session_id?.slice(0, 12) || 'Anonymous'}
                 </p>
-                {msg.email && <p className="text-neon-red text-xs">{msg.email}</p>}
+                {msg.email && <p className="text-crimson text-[0.9rem]">{msg.email}</p>}
               </div>
               <div className="flex items-center gap-2">
-                <span className="text-gray-600 text-[10px]">
+                <span className="text-ink/80 text-[0.85rem]">
                   {msg.created_at ? new Date(msg.created_at).toLocaleString() : ''}
                 </span>
                 <button
                   onClick={() => handleDelete(msg.id)}
-                  className="text-gray-600 hover:text-red-500 transition-colors"
+                  aria-label="Delete entry"
+                  className="flex h-11 w-11 items-center justify-center text-ink/80 hover:text-crimson transition-colors"
                 >
                   <FaTrash size={10} />
                 </button>
               </div>
             </div>
             {msg.subject && (
-              <p className="text-gray-400 text-xs mb-1 font-medium">{msg.subject}</p>
+              <p className="text-ink/90 text-[0.9rem] mb-1 font-medium">{msg.subject}</p>
             )}
-            <p className="text-gray-500 text-sm">{msg.message || msg.user_message}</p>
+            <p className="text-ink/80 text-sm">{msg.message || msg.user_message}</p>
             {msg.bot_response && (
-              <p className="text-green-400/60 text-xs mt-2 pl-3 border-l-2 border-green-400/30">
+              <p className="text-green-900 text-[0.9rem] mt-2 pl-3 border-l-2 border-green-400/30">
                 Bot: {msg.bot_response.substring(0, 200)}{msg.bot_response.length > 200 ? '...' : ''}
               </p>
             )}
@@ -1060,7 +1075,7 @@ function MessagesViewer({ tableName, label, icon: Icon, showToast, onCountChange
         ))}
 
         {rows.length === 0 && (
-          <div className="text-center py-12 text-gray-600 text-sm">
+          <div className="text-center py-12 text-ink/80 text-sm">
             No {label.toLowerCase()} yet.
           </div>
         )}
@@ -1140,7 +1155,7 @@ export default function AdminDashboard({ onLogout }) {
   ];
 
   return (
-    <div className="min-h-screen bg-dark-900">
+    <div className="min-h-screen">
       {/* Toast */}
       <AnimatePresence>
         {toast && (
@@ -1153,16 +1168,13 @@ export default function AdminDashboard({ onLogout }) {
       </AnimatePresence>
 
       {/* Top bar */}
-      <div className="border-b border-dark-600 bg-dark-800/50 backdrop-blur-md sticky top-0 z-40">
+      <div className="border-b border-ink/20 bg-cream/85 backdrop-blur-md sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
-          <h1 className="text-lg font-display font-bold">
-            <span className="text-white">Admin </span>
-            <span className="neon-text">Dashboard</span>
-          </h1>
+<h1 className="h-display text-[2.3rem] md:text-[3rem]">Dashboard</h1>
           <div className="flex items-center gap-3">
             <Link
               href="/"
-              className="text-gray-500 hover:text-white transition-colors text-sm flex items-center gap-1"
+              className="text-ink/80 hover:text-crimson transition-colors text-[1rem] font-semibold flex min-h-[44px] items-center gap-2"
             >
               <FaExternalLinkAlt size={10} /> View Site
             </Link>
@@ -1182,16 +1194,16 @@ export default function AdminDashboard({ onLogout }) {
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium transition-all whitespace-nowrap ${
+                  className={`flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-lg text-[1rem] font-semibold transition-all whitespace-nowrap ${
                     activeTab === tab.id
-                      ? 'bg-neon-red/10 text-neon-red border border-neon-red/30'
-                      : 'text-gray-500 hover:text-white hover:bg-dark-700'
+                      ? 'bg-crimson/10 text-crimson border border-crimson/30'
+                      : 'text-ink/80 hover:text-crimson hover:bg-ink/10'
                   }`}
                 >
                   <tab.icon size={14} />
                   <span>{tab.label}</span>
                   {counts[tab.id] !== null && counts[tab.id] !== undefined && !['overview', 'about'].includes(tab.id) && (
-                    <span className="ml-auto text-[10px] bg-dark-700 px-1.5 py-0.5 rounded-full text-gray-500">
+                    <span className="ml-auto text-[0.85rem] bg-ink/10 px-1.5 py-0.5 rounded-full text-ink/80">
                       {counts[tab.id]}
                     </span>
                   )}
@@ -1211,6 +1223,8 @@ export default function AdminDashboard({ onLogout }) {
               {activeTab === 'overview' && <OverviewPanel counts={counts} />}
 
               {activeTab === 'about' && <AboutEditor showToast={showToast} />}
+
+              {activeTab === 'settings' && <SettingsEditor showToast={showToast} />}
 
               {activeTab === 'skills' && (
                 <SkillsManager showToast={showToast} onCountChange={updateCount('skills')} />

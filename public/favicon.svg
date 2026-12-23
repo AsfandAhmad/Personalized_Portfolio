@@ -1,24 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
   <defs>
-    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
-      <feGaussianBlur stdDeviation="3.5" result="coloredBlur"/>
-      <feMerge>
-        <feMergeNode in="coloredBlur" />
-        <feMergeNode in="SourceGraphic" />
-      </feMerge>
-    </filter>
-    <linearGradient id="rg" x1="0" x2="1">
-      <stop offset="0" stop-color="#FF7A7A" />
-      <stop offset="1" stop-color="#FF073A" />
-    </linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fdba74"/><stop offset=".5" stop-color="#ea580c"/><stop offset="1" stop-color="#b91c1c"/></linearGradient>
+    <linearGradient id="eye" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b1408"/><stop offset=".55" stop-color="#ea580c"/><stop offset="1" stop-color="#fcd34d"/></linearGradient>
+    <linearGradient id="hair" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a2c24"/><stop offset="1" stop-color="#1d100d"/></linearGradient>
+    <clipPath id="c"><rect width="128" height="128" rx="30"/></clipPath>
   </defs>
-
-  <rect width="64" height="64" rx="12" fill="#0b0b0b" />
-
-  <!-- Neon A symbol -->
-  <g transform="translate(6,6)" filter="url(#glow)">
-    <path d="M26 6 L10 52 L16 52 L20 40 L32 40 L36 52 L42 52 L26 6 Z" fill="url(#rg)" />
-    <path d="M22 30 L30 30 L26 16 L22 30 Z" fill="#ffb3b3" opacity="0.85" />
+  <g clip-path="url(#c)">
+    <rect width="128" height="128" fill="url(#bg)"/>
+    <path d="M64 64 0 20V0h22zM64 64 60 0h26zM64 64l64-46v26zM64 64 0 72v24z" fill="#fff" opacity=".16"/>
+    <!-- back hair -->
+    <path d="M20 74 10 60l11-3-7-17 15 3-1-19 15 9 6-19 13 13L76 9l4 17 17-10-2 18 17-3-8 16 12 4-9 13 4 16-91 2z" fill="url(#hair)"/>
+    <!-- shoulders and hoodie -->
+    <path d="M18 128c2-19 18-27 46-27s44 8 46 27z" fill="#b91c1c"/>
+    <path d="M46 103l18 16 18-16-4-6H50z" fill="#fff8f2"/>
+    <path d="M52 92h24v12L64 114 52 104z" fill="#f3b48c"/>
+    <!-- face -->
+    <path d="M29 58c0-20 14-30 35-30s35 10 35 30c0 22-15 38-35 43C44 96 29 80 29 58z" fill="#ffdcc0"/>
+    <!-- fringe -->
+    <path d="M27 64c-2-26 12-42 38-42 25 0 38 16 36 42l-7-14-3 12-10-19-4 15-12-19-6 20-10-17-6 18-7-11z" fill="url(#hair)"/>
+    <path d="M42 33c9-6 24-8 36-4-12-1-24 1-34 8z" fill="#fb923c" opacity=".75"/>
+    <!-- eyes -->
+    <g>
+      <ellipse cx="47" cy="70" rx="8.5" ry="11" fill="#fff"/><ellipse cx="81" cy="70" rx="8.5" ry="11" fill="#fff"/>
+      <ellipse cx="48" cy="71" rx="7" ry="10" fill="url(#eye)"/><ellipse cx="80" cy="71" rx="7" ry="10" fill="url(#eye)"/>
+      <circle cx="45.500" cy="66" r="3" fill="#fff"/><circle cx="77.500" cy="66" r="3" fill="#fff"/>
+      <circle cx="51" cy="76" r="1.500" fill="#fff"/><circle cx="83" cy="76" r="1.500" fill="#fff"/>
+      <path d="M36 63c4-6 16-7 21-1M71 62c5-6 17-5 21 1" fill="none" stroke="#1d100d" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <path d="M32 84h9M87 84h9" stroke="#f87171" stroke-width="4" stroke-linecap="round" opacity=".6"/>
+    <path d="M56 87c4 6 13 6 17-1" fill="none" stroke="#7f1d1d" stroke-width="3" stroke-linecap="round"/>
+    <!-- headphones -->
+    <path d="M25 66C21 34 40 17 64 17s43 17 39 49" fill="none" stroke="#fff8f2" stroke-width="6"/>
+    <rect x="17" y="58" width="13" height="25" rx="6.500" fill="#fbbf24" stroke="#fff8f2" stroke-width="3"/>
+    <rect x="98" y="58" width="13" height="25" rx="6.500" fill="#fbbf24" stroke="#fff8f2" stroke-width="3"/>
   </g>
-
 </svg>

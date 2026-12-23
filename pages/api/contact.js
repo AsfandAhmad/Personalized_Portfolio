@@ -19,6 +19,8 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: 'Invalid email address' });
   }
 
+  let delivered = false;
+
   try {
     // 1. Store in Supabase
     if (isSupabaseConfigured()) {
@@ -26,6 +28,7 @@ export default async function handler(req, res) {
         { name, email, subject, message, read: false },
       ]);
       if (dbError) console.error('Supabase insert error:', dbError);
+      else delivered = true;
     }
 
     // 2. Send email notification
@@ -34,7 +37,18 @@ export default async function handler(req, res) {
         const mailer = await import('@/lib/mailer');
         sendContactEmail = mailer.sendContactEmail;
       }
-      await sendContactEmail({ name, email, subject, message });
+      try {
+        await sendContactEmail({ name, email, subject, message });
+        delivered = true;
+      } catch (emailError) {
+        // A saved message is still delivered: it shows in the admin panel.
+        if (!delivered) throw emailError;
+        console.error('Contact email error:', emailError);
+      }
+    }
+
+    if (!delivered) {
+      return res.status(503).json({ error: 'Message could not be saved or emailed' });
     }
 
     return res.status(200).json({ success: true, message: 'Message sent successfully' });

@@ -16,6 +16,7 @@ const ALLOWED_TABLES = [
   'blog_posts',
   'messages',
   'chatbot_logs',
+  'site_settings',
 ];
 
 export default async function handler(req, res) {
@@ -40,8 +41,8 @@ export default async function handler(req, res) {
 
         let query = supabase.from(table).select('*');
 
-        // about table is single-row
-        if (table === 'about') {
+        // about and site_settings are single-row
+        if (['about', 'site_settings'].includes(table)) {
           const { data, error } = await query.single();
           if (error && error.code !== 'PGRST116') {
             return res.status(500).json({ error: error.message });

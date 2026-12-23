@@ -1,31 +1,27 @@
 import '@/styles/globals.css';
-import { AnimatePresence, motion } from 'framer-motion';
 import Head from 'next/head';
+import { MotionConfig } from 'framer-motion';
+import { Barlow, Barlow_Condensed } from 'next/font/google';
+import Layout from '@/components/layout/Layout';
 
-export default function App({ Component, pageProps, router }) {
+const body = Barlow({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-body', display: 'swap' });
+const display = Barlow_Condensed({ subsets: ['latin'], weight: ['700', '800'], style: ['normal', 'italic'], variable: '--font-display', display: 'swap' });
+
+export default function App({ Component, pageProps }) {
+  const page = <Component {...pageProps} />;
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       <Head>
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#000000" />
-        <meta name="description" content="Professional portfolio — Full-Stack Developer & Creative Technologist" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-        <link rel="icon" href="/favicon-64.png" sizes="64x64" />
-        <link rel="shortcut icon" href="/favicon.ico" />
-        <link rel="apple-touch-icon" href="/favicon-64.png" />
-        <title>Portfolio | Full-Stack Developer</title>
+        <link rel="alternate icon" href="/favicon.ico" sizes="48x48" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
       </Head>
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={router.route}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.3 }}
-        >
-          <Component {...pageProps} />
-        </motion.div>
-      </AnimatePresence>
-    </>
+      {/* On :root so portals and fixed layers inherit the fonts too. */}
+      <style jsx global>{`:root { --font-body: ${body.style.fontFamily}; --font-display: ${display.style.fontFamily}; }`}</style>
+      {pageProps.settings ? (
+        <Layout about={pageProps.about} settings={pageProps.settings} title={Component.title?.(pageProps)}>{page}</Layout>
+      ) : page}
+    </MotionConfig>
   );
 }
